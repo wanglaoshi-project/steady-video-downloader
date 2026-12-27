@@ -215,21 +215,32 @@ def test_batch_recovers_seventy_percent(site, tmp_path):
 
 def test_pause_cancel_shutdown(site, tmp_path):
     base, payload, hits = site
-    manager = Manager(tmp_path / "state")
+
+    def wait_for_partial(task_id):
+        # A fast local transfer can split the first write across two reads.
+        # The UI throttles progress notifications; observe the actual partial
+        # before the socket timeout can trigger an automatic retry.
+        part = tmp_path / f".steady-{task_id}" / "track-0.media.part"
+        cut = 7 * len(payload) // 10
+        wait_until(lambda: part.is_file() and part.stat().st_size == cut)
+        assert part.read_bytes() == payload[:cut]
+
+    manager = Manager(tmp_path / "state", timeout=90)
     try:
         ident = manager.add(base + "/hold.mp4", str(tmp_path))
-        wait_until(lambda: manager.tasks()[0]["progress"] > 65)
+        wait_for_partial(ident)
         manager.pause(ident)
         assert manager.tasks()[0]["status"] == "paused"
         manager.shutdown()
-        manager = Manager(tmp_path / "state")
+        manager = Manager(tmp_path / "state", timeout=90)
         assert manager.tasks()[0]["status"] == "paused"
         manager.resume(ident)
         wait_until(lambda: manager.tasks()[0]["status"] == "done")
         assert Path(manager.tasks()[0]["path"]).read_bytes() == payload
         item = manager.add(base + "/slow.mp4", str(tmp_path))
-        wait_until(lambda: manager.tasks()[0]["progress"] > 65)
+        wait_for_partial(item)
         manager.cancel(item)
+        assert manager.tasks()[0]["status"] == "cancelled"
         manager.shutdown()
         manager = Manager(tmp_path / "state")
         sleep(0.4)
