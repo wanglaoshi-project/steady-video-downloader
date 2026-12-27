@@ -1,10 +1,10 @@
 """Scalable, local artwork for Steady. No font or network dependencies."""
+
 from functools import lru_cache
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-
 
 LOGO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 <defs><linearGradient id="m" x2="0.9" y2="1">
@@ -68,8 +68,9 @@ def art(svg: str, width: int, height: int, density: int = 2) -> QPixmap:
 def icon(name, color="#4c615e", size=18):
     weight = 3.0 if name == "pause" else 1.9
     svg = (
-        LOGO if name == "logo" else
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+        LOGO
+        if name == "logo"
+        else f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
         f'<path d="{PATHS[name]}" fill="none" stroke="{color}" stroke-width="{weight}" '
         f'stroke-linecap="round" stroke-linejoin="round"/></svg>'
     )

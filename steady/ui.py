@@ -1,21 +1,37 @@
 """Steady desktop window. A single queue is shared by all three input paths."""
+
 import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSettings, QStandardPaths, QTimer, QDir, QTemporaryDir
+from PySide6.QtCore import QDir, QSettings, QStandardPaths, Qt, QTemporaryDir, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut, QTextOption
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QDialog, QFileDialog, QFrame, QMainWindow,
-    QMessageBox, QPlainTextEdit, QScrollArea, QWidget,
+    QApplication,
+    QButtonGroup,
+    QDialog,
+    QFileDialog,
+    QFrame,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QScrollArea,
+    QWidget,
 )
 
 from . import __version__
-from .icons import art, EMPTY, LOGO, icon
+from .icons import EMPTY, LOGO, art, icon
 from .links import extract_urls
-from .style import apply_theme, GREEN, RED
+from .style import GREEN, RED, apply_theme
 from .widgets import (
-    ClipboardSwitch, FINISHED, TaskRow, box, button, human_size, label, open_folder,
+    FINISHED,
+    ClipboardSwitch,
+    TaskRow,
+    box,
+    button,
+    human_size,
+    label,
+    open_folder,
 )
 from .widgets_clipboard import ClipboardMonitor, LinkNotice
 from .widgets_inspect import InspectDialog
@@ -40,7 +56,9 @@ class MainWindow(QMainWindow):
         self.self_test = os.getenv("STEADY_SELF_TEST") == "1"
         if self.self_test:
             self.scratch = QTemporaryDir()
-            self.settings = QSettings(self.scratch.filePath("test.ini"), QSettings.IniFormat)
+            self.settings = QSettings(
+                self.scratch.filePath("test.ini"), QSettings.IniFormat
+            )
         else:
             self.settings = QSettings("Steady", "Steady")
         self.rows = {}
@@ -103,7 +121,9 @@ class MainWindow(QMainWindow):
         top.addWidget(label("Steady", "word"))
         top.addStretch()
         self.switch = ClipboardSwitch()
-        self.switch.setToolTip("只在本机识别复制的链接，确认后才联网。\n系统不允许后台读取时，可切回窗口或手动粘贴。")
+        self.switch.setToolTip(
+            "只在本机识别复制的链接，确认后才联网。\n系统不允许后台读取时，可切回窗口或手动粘贴。"
+        )
         top.addWidget(self.switch)
         line = label(style="divider")
         line.setFixedSize(1, 19)
@@ -131,7 +151,9 @@ class MainWindow(QMainWindow):
         self.clear = button("清空", self.entry.clear, style="flat")
         self.clear.hide()
         row.addWidget(self.clear)
-        row.addWidget(button("粘贴", self.paste, "clip", "flat", tip="从剪贴板添加链接"))
+        row.addWidget(
+            button("粘贴", self.paste, "clip", "flat", tip="从剪贴板添加链接")
+        )
         root.addLayout(row)
         root.addWidget(self.entry)
         self.entry.textChanged.connect(self.count_links)
@@ -143,10 +165,14 @@ class MainWindow(QMainWindow):
         self.folder_name = label(style="hint", elide=True)
         self.folder_name.mode = Qt.ElideMiddle
         default = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)
-        self.folder = self.settings.value("folder", default or str(Path.home() / "Downloads"))
+        self.folder = self.settings.value(
+            "folder", default or str(Path.home() / "Downloads")
+        )
         self.folder_name.setText(QDir.toNativeSeparators(self.folder))
         line.addWidget(self.folder_name, 1)
-        line.addWidget(button("更改", self.choose_folder, style="flat", tip="更改新任务的保存位置"))
+        line.addWidget(
+            button("更改", self.choose_folder, style="flat", tip="更改新任务的保存位置")
+        )
         line.addSpacing(13)
         self.select_quality = button("选视频和画质", self.manual, "tune")
         line.addWidget(self.select_quality)
@@ -175,7 +201,13 @@ class MainWindow(QMainWindow):
             tab.setChecked(i == 0)
             line.addWidget(tab)
         line.addStretch()
-        self.clean = button("清理记录", self.clear_records, "clear", "flat", tip="清理已完成和已取消的记录")
+        self.clean = button(
+            "清理记录",
+            self.clear_records,
+            "clear",
+            "flat",
+            tip="清理已完成和已取消的记录",
+        )
         line.addWidget(self.clean)
         root.addLayout(line)
         self.empty = QWidget()
@@ -228,7 +260,9 @@ class MainWindow(QMainWindow):
         self.entry.setFocus()
 
     def choose_folder(self):
-        chosen = QFileDialog.getExistingDirectory(self, "选择新任务的保存位置", self.folder)
+        chosen = QFileDialog.getExistingDirectory(
+            self, "选择新任务的保存位置", self.folder
+        )
         if chosen:
             self.folder = chosen
             self.folder_name.setText(QDir.toNativeSeparators(chosen))
@@ -286,7 +320,9 @@ class MainWindow(QMainWindow):
 
     def denied(self):
         self.switch.setChecked(False)
-        self.message("无法自动读取剪贴板，已关闭识别。请在输入框中手动粘贴。", error=True)
+        self.message(
+            "无法自动读取剪贴板，已关闭识别。请在输入框中手动粘贴。", error=True
+        )
 
     def suggest(self, urls):
         if not self.switch.isChecked():
@@ -302,7 +338,12 @@ class MainWindow(QMainWindow):
         if not items:
             return
         question = f"清理 {len(items)} 条已完成和已取消的记录？\n已保存的视频会保留，已取消任务的临时文件将被删除。"
-        if QMessageBox.question(self, "清理记录", question, defaultButton=QMessageBox.No) == QMessageBox.Yes:
+        if (
+            QMessageBox.question(
+                self, "清理记录", question, defaultButton=QMessageBox.No
+            )
+            == QMessageBox.Yes
+        ):
             for item in items:
                 self.manager.remove(item["id"])
             self.refresh()
@@ -314,7 +355,12 @@ class MainWindow(QMainWindow):
                 return
             if t["status"] != "done":
                 question = "移除这条记录和未完成的临时文件？移除后不能再续传。"
-                if QMessageBox.question(self, "移除记录", question, defaultButton=QMessageBox.No) != QMessageBox.Yes:
+                if (
+                    QMessageBox.question(
+                        self, "移除记录", question, defaultButton=QMessageBox.No
+                    )
+                    != QMessageBox.Yes
+                ):
                     return
         try:
             getattr(self.manager, action)(task_id)
@@ -336,16 +382,31 @@ class MainWindow(QMainWindow):
     def refresh(self):
         self.current = self.manager.tasks()
         self.total_count.setText(str(len(self.current)))
-        self.clean.setEnabled(any(t["status"] in {"done", "cancelled"} for t in self.current))
+        self.clean.setEnabled(
+            any(t["status"] in {"done", "cancelled"} for t in self.current)
+        )
         index = self.tabs.checkedId()
         visible = [t for t in self.current if matches(t["status"], index)]
         self.more.setVisible(len(visible) > self.shown)
-        visible = visible[:self.shown]
+        visible = visible[: self.shown]
         keys = [t["id"] for t in visible]
         if not keys:
-            self.empty_title.setText(("还没有下载任务", "没有进行中的任务", "暂无已完成的任务", "没有未完成的任务")[index])
-            self.empty_hint.setText(("在上方粘贴链接，默认下载最高可用画质", "开始下载后，可在这里查看进度",
-                                     "下载完成后，可在这里打开文件夹", "已暂停、失败或取消的任务会显示在这里")[index])
+            self.empty_title.setText(
+                (
+                    "还没有下载任务",
+                    "没有进行中的任务",
+                    "暂无已完成的任务",
+                    "没有未完成的任务",
+                )[index]
+            )
+            self.empty_hint.setText(
+                (
+                    "在上方粘贴链接，默认下载最高可用画质",
+                    "开始下载后，可在这里查看进度",
+                    "下载完成后，可在这里打开文件夹",
+                    "已暂停、失败或取消的任务会显示在这里",
+                )[index]
+            )
         self.scroller.setVisible(bool(keys))
         self.empty.setVisible(not keys)
         if keys != self.order:

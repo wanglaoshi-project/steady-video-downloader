@@ -54,7 +54,7 @@ def self_test() -> None:
         )
         # Use an empty working folder and do not expose the developer's tool PATH.
         env["PATH"] = (
-            os.path.join(env["SystemRoot"], "System32")
+            os.path.join(os.environ["SYSTEMROOT"], "System32")
             if HOST == "windows"
             else "/usr/bin:/bin"
         )

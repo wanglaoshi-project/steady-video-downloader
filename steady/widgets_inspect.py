@@ -1,4 +1,5 @@
 """The quality picker intentionally does not start downloads until confirmed."""
+
 import queue
 import threading
 from html import escape
@@ -6,12 +7,18 @@ from html import escape
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QFrame, QHeaderView, QTableWidget, QTableWidgetItem,
     QAbstractItemView,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QFrame,
+    QHeaderView,
+    QTableWidget,
+    QTableWidgetItem,
 )
 
+from .style import RED, apply_theme
 from .widgets import box, button, domain, label
-from .style import apply_theme, RED
 
 
 def _inspect(manager, urls, output, stop):
@@ -87,7 +94,9 @@ class InspectDialog(QDialog):
         self.table.verticalHeader().setDefaultSectionSize(47)
         self.table.setShowGrid(False)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.table.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.table.horizontalHeader().setDefaultAlignment(
+            Qt.AlignLeft | Qt.AlignVCenter
+        )
         self.table.setColumnWidth(1, 90)
         self.table.setColumnWidth(2, 134)
         self.table.itemChanged.connect(self.update_count)
@@ -106,8 +115,10 @@ class InspectDialog(QDialog):
         self.timer.start(90)
         self.finished.connect(self._stop)
         threading.Thread(
-            target=_inspect, args=(parent.manager, urls, self.result_queue, self.cancelled),
-            daemon=True, name="steady-inspect",
+            target=_inspect,
+            args=(parent.manager, urls, self.result_queue, self.cancelled),
+            daemon=True,
+            name="steady-inspect",
         ).start()
 
     def _stop(self):
@@ -138,7 +149,10 @@ class InspectDialog(QDialog):
             self.table.blockSignals(False)
         if self.parsed == self.total:
             self.timer.stop()
-            self.summary.setText(f"共 {len(self.entries)} 条视频" + (f" · {self.errors} 条链接失败" if self.errors else ""))
+            self.summary.setText(
+                f"共 {len(self.entries)} 条视频"
+                + (f" · {self.errors} 条链接失败" if self.errors else "")
+            )
         else:
             self.summary.setText(f"正在解析链接 {self.parsed + 1} / {self.total}…")
         self.update_count()

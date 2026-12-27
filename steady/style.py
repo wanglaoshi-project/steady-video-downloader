@@ -1,5 +1,6 @@
 """Shared colors and type for the desktop window and its dialogs."""
-from PySide6.QtGui import QFont, QPalette, QColor, QFontInfo
+
+from PySide6.QtGui import QColor, QFont, QFontInfo, QPalette
 
 GREEN = "#086958"
 MUTED = "#60716f"
@@ -9,7 +10,15 @@ AMBER = "#995c14"
 
 def apply_theme(window):
     font = QFont()
-    font.setFamilies(["Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "sans-serif"])
+    font.setFamilies(
+        [
+            "Microsoft YaHei UI",
+            "PingFang SC",
+            "Noto Sans CJK SC",
+            "Source Han Sans SC",
+            "sans-serif",
+        ]
+    )
     font.setPixelSize(14)
     font.setStyleStrategy(QFont.PreferAntialias)
     window.setFont(font)

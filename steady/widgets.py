@@ -1,13 +1,21 @@
 """Small presentation components. Network operations are owned by the manager."""
+
 from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from PySide6.QtCore import Qt, QSize, QUrl, QRectF
+from PySide6.QtCore import QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter
 from PySide6.QtWidgets import (
-    QAbstractButton, QFrame, QHBoxLayout, QLabel, QMessageBox, QProgressBar,
-    QPushButton, QSizePolicy, QVBoxLayout,
+    QAbstractButton,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
 )
 
 from .icons import icon
@@ -36,7 +44,9 @@ def button(text, callback, glyph="", style="", *, tip="", size=17):
     widget.setCursor(Qt.PointingHandCursor)
     widget.setAutoDefault(False)
     if glyph:
-        widget.setIcon(icon(glyph, "#ffffff" if style == "primary" else "#48655f", size))
+        widget.setIcon(
+            icon(glyph, "#ffffff" if style == "primary" else "#48655f", size)
+        )
         widget.setIconSize(QSize(size, size))
     if tip:
         widget.setToolTip(tip)
@@ -49,6 +59,7 @@ def button(text, callback, glyph="", style="", *, tip="", size=17):
 
 class ShortLabel(QLabel):
     """Keep long paths, imported titles and backend errors within the window."""
+
     def __init__(self):
         super().__init__()
         self.full_text = ""
@@ -65,10 +76,14 @@ class ShortLabel(QLabel):
         self._fit()
 
     def _fit(self):
-        clipped = self.fontMetrics().elidedText(self.full_text, self.mode, max(1, self.contentsRect().width()))
+        clipped = self.fontMetrics().elidedText(
+            self.full_text, self.mode, max(1, self.contentsRect().width())
+        )
         if clipped != self.text():
             super().setText(clipped)
-        self.setToolTip(f"<qt>{escape(self.full_text)}</qt>" if clipped != self.full_text else "")
+        self.setToolTip(
+            f"<qt>{escape(self.full_text)}</qt>" if clipped != self.full_text else ""
+        )
 
 
 def domain(url):
@@ -88,8 +103,12 @@ def human_size(size):
 
 def open_folder(parent, path):
     folder = Path(path)
-    if not folder.is_dir() or not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder.resolve()))):
-        QMessageBox.warning(parent, "无法打开目录", "目录不存在或无法访问，请检查保存位置。")
+    if not folder.is_dir() or not QDesktopServices.openUrl(
+        QUrl.fromLocalFile(str(folder.resolve()))
+    ):
+        QMessageBox.warning(
+            parent, "无法打开目录", "目录不存在或无法访问，请检查保存位置。"
+        )
 
 
 class ClipboardSwitch(QAbstractButton):
@@ -98,7 +117,11 @@ class ClipboardSwitch(QAbstractButton):
         self.setText("剪贴板识别")
         self.setCheckable(True)
         self.setCursor(Qt.PointingHandCursor)
-        self.toggled.connect(lambda checked: self.setAccessibleDescription("已开启" if checked else "已关闭"))
+        self.toggled.connect(
+            lambda checked: self.setAccessibleDescription(
+                "已开启" if checked else "已关闭"
+            )
+        )
 
     def sizeHint(self):
         return QSize(self.fontMetrics().horizontalAdvance(self.text()) + 56, 36)
@@ -108,7 +131,11 @@ class ClipboardSwitch(QAbstractButton):
         with QPainter(self) as p:
             p.setRenderHint(QPainter.Antialiasing)
             p.setPen(QColor("#3e5953"))
-            p.drawText(self.rect().adjusted(4, 0, 0, 0), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+            p.drawText(
+                self.rect().adjusted(4, 0, 0, 0),
+                Qt.AlignVCenter | Qt.AlignLeft,
+                self.text(),
+            )
             x = self.width() - 40
             y = (self.height() - 20) / 2
             p.setPen(Qt.NoPen)
@@ -175,7 +202,9 @@ class TaskRow(QFrame):
         task_id = self.task["id"]
 
         def add(glyph, tip, action):
-            self.actions.addWidget(button("", action, glyph, "action", tip=tip, size=18))
+            self.actions.addWidget(
+                button("", action, glyph, "action", tip=tip, size=18)
+            )
 
         def run(action):
             return lambda: self.owner.act(action, task_id)
@@ -202,12 +231,20 @@ class TaskRow(QFrame):
         desc, glyph, color = STATES.get(state, ("处理中", "clock", MUTED))
         if changed:
             self._controls(state)
-            bg = {GREEN: "#e5f5ee", MUTED: "#eef2f3", AMBER: "#fcf1df", RED: "#ffefeb"}[color]
+            bg = {GREEN: "#e5f5ee", MUTED: "#eef2f3", AMBER: "#fcf1df", RED: "#ffefeb"}[
+                color
+            ]
             self.badge.setStyleSheet(f"background:{bg}; border-radius:11px;")
             self.badge.setPixmap(icon(glyph, color, 22).pixmap(QSize(22, 22), 2))
-            self.status.setStyleSheet(f"color:{color}; font-size:13px; font-weight:600;")
-            self.detail.setStyleSheet(f"color:{color if state == 'failed' else MUTED}; font-size:12px;")
-            self.bar.setVisible(state in {"downloading", "retrying", "paused", "offline"})
+            self.status.setStyleSheet(
+                f"color:{color}; font-size:13px; font-weight:600;"
+            )
+            self.detail.setStyleSheet(
+                f"color:{color if state == 'failed' else MUTED}; font-size:12px;"
+            )
+            self.bar.setVisible(
+                state in {"downloading", "retrying", "paused", "offline"}
+            )
         host = domain(task["url"])
         title = task["title"] or host
         if self.title.full_text != title:
@@ -222,7 +259,9 @@ class TaskRow(QFrame):
             fields.append(task["message"])
         if title != host:
             fields.append(host)
-        fields.append("最高画质" if task["quality"] == "best" else f"{task['quality']}p")
+        fields.append(
+            "最高画质" if task["quality"] == "best" else f"{task['quality']}p"
+        )
         if task["downloaded"]:
             size = human_size(task["downloaded"])
             if task["total"] and state != "done":

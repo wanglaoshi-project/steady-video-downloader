@@ -1,8 +1,9 @@
 """Opt-out clipboard notifications; do not fetch or retain arbitrary copied text."""
+
 import sys
 import time
 
-from PySide6.QtCore import Qt, QTimer, QObject, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QFrame
 
 from .links import extract_urls
@@ -12,6 +13,7 @@ from .widgets import box, button, domain, label
 
 class LinkNotice(QFrame):
     """A non-activating notification without desktop notification history."""
+
     def __init__(self, owner):
         flags = Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
         super().__init__(owner, flags)
@@ -31,7 +33,9 @@ class LinkNotice(QFrame):
         actions = box(horizontal=True)
         actions.addStretch()
         actions.addWidget(button("选视频和画质", lambda: self.choose(True)))
-        actions.addWidget(button("一键下载", lambda: self.choose(False), "download", "primary"))
+        actions.addWidget(
+            button("一键下载", lambda: self.choose(False), "download", "primary")
+        )
         root.addLayout(actions)
         self.expire = QTimer(self)
         self.expire.setSingleShot(True)
@@ -59,7 +63,9 @@ class LinkNotice(QFrame):
         self.site.setText("、".join(dict.fromkeys(domain(url) for url in urls)))
         self.adjustSize()
         screen = self.parentWidget().screen().availableGeometry()
-        self.move(screen.right() - self.width() - 22, screen.bottom() - self.height() - 22)
+        self.move(
+            screen.right() - self.width() - 22, screen.bottom() - self.height() - 22
+        )
         self.show()
         self.expire.start(15000)
 
@@ -90,7 +96,9 @@ class ClipboardMonitor(QObject):
             self.timer.stop()
             clipboard.dataChanged.disconnect(self.changed)
             if self.wayland:
-                QApplication.instance().applicationStateChanged.disconnect(self.activated)
+                QApplication.instance().applicationStateChanged.disconnect(
+                    self.activated
+                )
             self.recent.clear()
 
     def activated(self, state):
@@ -113,8 +121,12 @@ class ClipboardMonitor(QObject):
             mime = clipboard.mimeData()
             if not mime or not mime.hasText():
                 return
-            excluded = ("ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory",
-                        "org.nspasteboard.ConcealedType", "x-kde-passwordmanagerhint")
+            excluded = (
+                "ExcludeClipboardContentFromMonitorProcessing",
+                "CanIncludeInClipboardHistory",
+                "org.nspasteboard.ConcealedType",
+                "x-kde-passwordmanagerhint",
+            )
             if any(key in name for name in mime.formats() for key in excluded):
                 return
             text = mime.text()
