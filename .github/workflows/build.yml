@@ -51,7 +51,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0 libdbus-1-3 libfontconfig1
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-shape0 libxcb-keysyms1 libdbus-1-3 libfontconfig1
       - name: Install Python dependencies
         run: python -m pip install -r requirements-dev.txt
       - name: Prepare verified FFmpeg, FFprobe, Deno, and licenses
@@ -60,6 +60,24 @@ jobs:
         run: python -m pytest tests -q
       - name: Freeze and run the complete desktop package
         run: python tools/build.py --prepared
+      - name: Open the extracted Linux archive on an X11 desktop
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          tar -xzf dist/Steady-linux-x64.tar.gz -C "$tmp"
+          cd "$tmp/Steady"
+          for lib in libxcb-icccm.so.4 libxcb-shape.so.0 libxcb-keysyms.so.1; do
+            test -e "_internal/$lib"
+          done
+          export QT_QPA_PLATFORM=xcb XDG_DATA_HOME="$tmp/data" XDG_CONFIG_HOME="$tmp/config"
+          xvfb-run -a bash -eu <<'SCRIPT'
+          ./Steady &
+          app=$!
+          trap 'kill "$app" 2>/dev/null || true' EXIT
+          timeout 30 xdotool search --sync --onlyvisible --name 'Steady' getwindowname
+          kill -0 "$app"
+          SCRIPT
       - name: Save self-test report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
