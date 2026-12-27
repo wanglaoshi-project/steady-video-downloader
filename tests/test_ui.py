@@ -3,10 +3,11 @@
 import time
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QMimeData, QObject, Qt, Signal
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
+from steady import widgets_clipboard
 from steady.ui import MainWindow
 from steady.widgets_inspect import InspectDialog
 
@@ -191,3 +192,87 @@ def test_history_pagination_does_not_lose_tasks(window):
     window.refresh()
     assert window.rows["64"].bar.value() == 700
     assert "70.0%" in window.rows["64"].status.text()
+
+
+def test_flat_playlist_loads_only_requested_resolution(window, monkeypatch):
+    inspect = window.manager.inspect
+
+    def flat(url):
+        result = inspect(url)
+        if "/playlist" in url:
+            for item in result:
+                item["qualities"] = []
+        return result
+
+    monkeypatch.setattr(window.manager, "inspect", flat)
+    dialog = InspectDialog(window, [LINK + "/playlist"])
+    wait_for_inspection(dialog)
+    _, item, select = dialog.entries[1]
+    item.setCheckState(Qt.Checked)
+    select.setCurrentIndex(1)
+    select.activated.emit(1)
+    assert not dialog.confirm.isEnabled()
+    deadline = time.monotonic() + 4
+    while dialog.loading and time.monotonic() < deadline:
+        QTest.qWait(20)
+    assert select.count() == 3
+    assert window.manager.checked == [LINK + "/playlist", OTHER]
+    select.setCurrentIndex(2)
+    dialog.confirm.click()
+    assert dialog.selected[0][:2] == (OTHER, "720")
+
+
+def test_synthetic_clipboard_changes_and_focus_fallback(window, monkeypatch):
+    class Synthetic(QObject):
+        dataChanged = Signal()
+        applicationStateChanged = Signal(object)
+        focused = False
+
+        def instance(self):
+            return self
+
+        def clipboard(self):
+            return self
+
+        def activeModalWidget(self):
+            return None
+
+        def applicationState(self):
+            return Qt.ApplicationActive if self.focused else Qt.ApplicationInactive
+
+        def ownsClipboard(self):
+            return False
+
+        def mimeData(self):
+            return self.mime
+
+    synthetic = Synthetic()
+    synthetic.mime = QMimeData()
+    synthetic.mime.setText("ordinary text")
+    monkeypatch.setattr(widgets_clipboard, "QApplication", synthetic)
+    monitor = window.monitor
+    monitor.wayland = True
+    monitor.enable(True)
+    try:
+        synthetic.dataChanged.emit()
+        assert monitor.timer.isActive()
+        monitor.timer.stop()
+        synthetic.mime.setText("分享 " + LINK)
+        monitor.read()
+        assert not window.notice.isVisible()
+        synthetic.focused = True
+        synthetic.applicationStateChanged.emit(Qt.ApplicationActive)
+        assert monitor.timer.isActive()
+        monitor.timer.stop()
+        monitor.read()
+        assert window.notice.urls == [LINK]
+        window.notice.hide()
+        synthetic.mime.setText(OTHER)
+        synthetic.mime.setData("org.nspasteboard.ConcealedType", b"1")
+        monitor.read()
+        assert not window.notice.urls
+        assert not window.manager.checked and not window.manager.jobs
+    finally:
+        monitor.enable(False)
+    synthetic.dataChanged.emit()
+    assert not monitor.timer.isActive()

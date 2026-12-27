@@ -1,5 +1,6 @@
 """The quality picker intentionally does not start downloads until confirmed."""
 
+import math
 import queue
 import threading
 from html import escape
@@ -38,7 +39,7 @@ def _inspect(manager, urls, output, stop):
 
 
 def duration(seconds):
-    if not seconds or seconds <= 0:
+    if not seconds or not math.isfinite(seconds) or seconds <= 0:
         return "—"
     mins, sec = divmod(int(seconds), 60)
     hr, mins = divmod(mins, 60)
@@ -53,6 +54,9 @@ class InspectDialog(QDialog):
         self.setMinimumSize(550, 360)
         self.resize(710, 470)
         self.result_queue = queue.Queue()
+        self.choices_queue = queue.Queue()
+        self.loading = {}
+        self.manager = parent.manager
         self.cancelled = threading.Event()
         self.total = len(urls)
         self.parsed = 0
@@ -72,7 +76,7 @@ class InspectDialog(QDialog):
         content = box(frame, margins=(12, 10, 12, 10))
         head = box(horizontal=True)
         self.all = QCheckBox("全选")
-        self.all.setChecked(True)
+        self.all.setEnabled(False)
         self.all.clicked.connect(self.toggle_all)
         head.addWidget(self.all)
         head.addStretch()
@@ -126,6 +130,8 @@ class InspectDialog(QDialog):
         self.timer.stop()
 
     def receive(self):
+        if self.loading:
+            self.receive_choices()
         self.table.blockSignals(True)
         try:
             while not self.result_queue.empty():
@@ -148,7 +154,8 @@ class InspectDialog(QDialog):
         finally:
             self.table.blockSignals(False)
         if self.parsed == self.total:
-            self.timer.stop()
+            if not self.loading:
+                self.timer.stop()
             self.summary.setText(
                 f"共 {len(self.entries)} 条视频"
                 + (f" · {self.errors} 条链接失败" if self.errors else "")
@@ -172,8 +179,50 @@ class InspectDialog(QDialog):
         quality.addItem("最高画质", "best")
         for height in info.get("qualities") or []:
             quality.addItem(f"{height}p", str(height))
+        if playlist and not info.get("qualities"):
+            # Flat playlists often omit formats. Fetch only the requested item.
+            quality.addItem("查看画质…", None)
+            quality.activated.connect(
+                lambda index: self.load_choices(info["url"], quality)
+            )
         self.table.setCellWidget(row, 2, quality)
         self.entries.append((info, item, quality))
+
+    def load_choices(self, url, control):
+        if control.currentData() is not None or url in self.loading:
+            return
+        if len(self.loading) >= 3:
+            control.setCurrentIndex(0)
+            self.info.setText("正在解析其他视频，请稍后再试")
+            return
+        self.loading[url] = control
+        control.setEnabled(False)
+        control.setItemText(control.currentIndex(), "正在解析…")
+        self.confirm.setEnabled(False)
+        self.timer.start()
+        threading.Thread(
+            target=_inspect,
+            args=(self.manager, [url], self.choices_queue, self.cancelled),
+            daemon=True,
+            name="steady-quality",
+        ).start()
+
+    def receive_choices(self):
+        while not self.choices_queue.empty():
+            url, items, error = self.choices_queue.get_nowait()
+            control = self.loading.pop(url)
+            control.clear()
+            control.setEnabled(True)
+            control.addItem("最高画质", "best")
+            if error:
+                control.setToolTip(f"<qt>{escape(error)}</qt>")
+                control.addItem("重试解析", None)
+            elif len(items) == 1 and items[0].get("qualities"):
+                control.setToolTip("")
+                for height in items[0]["qualities"]:
+                    control.addItem(f"{height}p", str(height))
+            else:
+                control.setItemText(0, "仅原画质")
 
     def toggle_all(self, checked):
         self.table.blockSignals(True)
@@ -187,7 +236,9 @@ class InspectDialog(QDialog):
         self.all.setChecked(bool(self.entries) and count == len(self.entries))
         self.all.setEnabled(bool(self.entries) and self.parsed == self.total)
         self.info.setText(f"已选择 {count} 条" if self.entries else "")
-        self.confirm.setEnabled(bool(count) and self.parsed == self.total)
+        self.confirm.setEnabled(
+            bool(count) and self.parsed == self.total and not self.loading
+        )
 
     def pick(self):
         self.selected = [

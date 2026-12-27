@@ -1,6 +1,7 @@
 """Steady desktop window. A single queue is shared by all three input paths."""
 
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -108,6 +109,7 @@ class MainWindow(QMainWindow):
             QShortcut(QKeySequence(key), self, activated=self.quick)
         QShortcut(QKeySequence("Ctrl+L"), self, activated=self.focus_entry)
         QShortcut(QKeySequence("Ctrl+Shift+V"), self, activated=self.paste)
+        self.entry.setFocus()
 
     def header(self):
         bar = QWidget()
@@ -297,11 +299,15 @@ class MainWindow(QMainWindow):
             for url, quality, title in jobs:
                 if self.manager.add(url, self.folder, quality, title):
                     count += 1
+        except sqlite3.Error:
+            self.message("无法保存任务记录，请检查磁盘空间和写入权限。", error=True)
+            return
         except (ValueError, RuntimeError, OSError) as exc:
             self.message(f"添加任务失败 · {exc}", error=True)
             return
         if not from_clipboard:
             self.entry.clear()
+            self.entry.setFocus()
         self.tabs.button(0).setChecked(True)
         self.filter_changed()
         skipped = len(jobs) - count
@@ -344,8 +350,11 @@ class MainWindow(QMainWindow):
             )
             == QMessageBox.Yes
         ):
-            for item in items:
-                self.manager.remove(item["id"])
+            try:
+                for item in items:
+                    self.manager.remove(item["id"])
+            except (sqlite3.Error, OSError):
+                self.message("部分记录无法清理，请检查磁盘空间和写入权限。", error=True)
             self.refresh()
 
     def act(self, action, task_id):
@@ -364,6 +373,8 @@ class MainWindow(QMainWindow):
                     return
         try:
             getattr(self.manager, action)(task_id)
+        except sqlite3.Error:
+            self.message("无法更新任务记录，请检查磁盘空间和写入权限。", error=True)
         except (ValueError, OSError, RuntimeError) as exc:
             self.message(str(exc), error=True)
         if action == "resume":

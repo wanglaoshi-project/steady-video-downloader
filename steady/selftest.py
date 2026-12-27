@@ -119,6 +119,55 @@ def check(temp, report):
         }:
             raise RuntimeError("Expected video and audio")
         report["download"] = True
+        # A complete package must also handle separate video and audio tracks
+        # with the bundled tools when no system FFmpeg is available.
+        subprocess.run(
+            [
+                tool("ffmpeg"),
+                "-loglevel",
+                "error",
+                "-nostdin",
+                "-i",
+                sample.name,
+                "-map",
+                "0",
+                "-c",
+                "copy",
+                "-f",
+                "dash",
+                "tracks.mpd",
+            ],
+            cwd=temp,
+            timeout=40,
+            check=True,
+            capture_output=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        manager.add(base + "/tracks.mpd", str(temp / "out"))
+        end = time.monotonic() + 90
+        while time.monotonic() < end:
+            merged = manager.tasks()[0]
+            if merged["status"] in ("done", "failed"):
+                break
+            time.sleep(0.1)
+        if merged["status"] != "done":
+            raise RuntimeError("DASH merge failed: " + merged["message"])
+        tracks = command(
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type",
+            "-of",
+            "json",
+            merged["path"],
+        )
+        if {s["codec_type"] for s in json.loads(tracks)["streams"]} != {
+            "video",
+            "audio",
+        }:
+            raise RuntimeError("Missing track after DASH merge")
+        report["dash_merge"] = True
         app = QApplication.instance() or QApplication(["steady-test"])
         QSettings.setDefaultFormat(QSettings.IniFormat)
         QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(temp))
