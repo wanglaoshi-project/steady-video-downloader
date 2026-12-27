@@ -8,14 +8,14 @@
 
 ## 开始使用
 
-在 Releases 中选择与电脑对应的压缩包，完整解压到可写目录。GitHub 的 **Source code** 是源码，不含可执行程序。预发布版用于验证兼容性。
+从下表下载 [v0.1.0-rc.2 预发布版](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.2)，完整解压到可写目录。GitHub 的 **Source code** 是源码，不含可执行程序。点击文件名即可下载对应的完整包。
 
 | 系统 | 文件名 | 启动方式 |
 | --- | --- | --- |
-| Windows x64 | `Steady-windows-x64.zip` | 打开 Steady 文件夹，双击 `Steady.exe`，保留旁边的 `_internal` 文件夹。 |
-| macOS Apple 芯片 | `Steady-macos-arm64.zip` | 解压后打开 `Steady.app`。 |
-| macOS Intel | `Steady-macos-x64.zip` | 解压后打开 `Steady.app`。 |
-| Linux x64 | `Steady-linux-x64.tar.gz` | 面向 Ubuntu 24.04 桌面环境。在解压后的 Steady 目录运行 `./Steady`。 |
+| Windows x64 | [Steady-windows-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.2/Steady-windows-x64.zip) | 打开 Steady 文件夹，双击 `Steady.exe`，保留旁边的 `_internal` 文件夹。 |
+| macOS Apple 芯片 | [Steady-macos-arm64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.2/Steady-macos-arm64.zip) | 解压后打开 `Steady.app`。 |
+| macOS Intel | [Steady-macos-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.2/Steady-macos-x64.zip) | 解压后打开 `Steady.app`。 |
+| Linux x64 | [Steady-linux-x64.tar.gz](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.2/Steady-linux-x64.tar.gz) | 面向 Ubuntu 24.04 桌面环境。在解压后的 Steady 目录运行 `./Steady`。 |
 
 完整包包含界面、下载组件、FFmpeg、FFprobe 和 Deno。首次下载仍需要网络及访问源视频的权限。预发布应用没有商业代码签名，macOS 构建未经 Apple Developer ID 签名和公证，系统可能阻止启动。遇到安全警告请先核对来源与校验值，不要为此关闭系统安全保护。
 
@@ -68,6 +68,7 @@ python main.py
 
 ```sh
 python -m pytest tests -q
+python main.py --startup-test
 python main.py --self-test
 python tools/build.py --prepared
 ```
