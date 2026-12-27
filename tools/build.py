@@ -59,6 +59,10 @@ def self_test() -> None:
             else "/usr/bin:/bin"
         )
         subprocess.run(
+            [executable, "--startup-test"], cwd=tmp, env=env, timeout=40, check=True
+        )
+        print("Packaged startup, desktop lock and event loop passed", flush=True)
+        subprocess.run(
             [executable, "--self-test"], cwd=tmp, env=env, timeout=180, check=True
         )
     if not report.is_file():

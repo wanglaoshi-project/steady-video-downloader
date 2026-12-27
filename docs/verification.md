@@ -1,4 +1,4 @@
-# v0.1.0-rc.1 验证记录
+# 稳下首版验证记录
 
 本记录区分“能识别网页”“已下载且检查文件”和“实际操作过桌面程序”。某个链接通过测试，只能说明该样本在测试时可用。
 
@@ -29,6 +29,14 @@
 
 测试没有把外部网站的视频打包进项目，也没有验证登录后、加密或受地区限制的内容。
 
+## 桌面环境和发布包
+
+第一轮候选包没有发布。Linux X11 实测发现缺少三个 XCB 图形库。补齐依赖后，从压缩包启动程序时又发现单实例锁没有显式传入等待时间。修订版 `v0.1.0-rc.2` 在 Windows、Linux 和两种架构的 macOS 上都要求通过实际启动流程、窗口事件循环和打包自测。Linux 另需解压并在 X11 虚拟显示器中查找可见的应用窗口。
+
+[跨程序剪贴板测试](https://github.com/wanglaoshi-project/steady-video-downloader/actions/runs/52088858524)在隔离的 Windows 和 Linux X11 虚拟桌面执行。独立进程写入含重复链接的分享文字，主窗口识别出两条不同链接。重复复制不再弹窗，关闭识别后仍可手动粘贴，重新开启后能识别新链接。测试使用模拟下载队列，未请求这些网址。
+
+自动化测试没有覆盖 macOS 首次下载后的系统安全提示、macOS 剪贴板权限或 Linux Wayland 下的真实桌面操作。Windows 本地构建与 GitHub 构建使用同一版本的应用源码，压缩包内容会受构建环境影响，校验时请使用对应来源的校验文件。
+
 ## 复测
 
 先按[源码说明](../README.md#从源码运行)准备组件。完整命令如下。
@@ -46,4 +54,4 @@ python -m pytest tests/test_transfer.py::test_batch_recovers_seventy_percent -s 
 Remove-Item Env:STEADY_TEST_STALL
 ```
 
-[这个版本的四组构建任务](https://github.com/wanglaoshi-project/steady-video-downloader/actions/runs/52086557756)分别在 Windows、Linux、两种架构的 macOS 上运行。打包自测采用隔离环境，验证内置工具、网页解析、文件下载、DASH 音画合并和窗口初始化。自动化测试不能替代对 macOS 签名和首次启动提示、Linux Wayland 与 X11 剪贴板权限的人工验证。
+仓库维护者可以在 [Native clipboard checks](https://github.com/wanglaoshi-project/steady-video-downloader/actions/workflows/clipboard.yml) 中选择 **Run workflow** 复测跨程序剪贴板。该测试只在 GitHub 托管的临时环境里写入测试内容。
