@@ -193,7 +193,8 @@ def run():
         with TemporaryDirectory(prefix="steady-check-") as folder:
             check(Path(folder), report)
         report["ok"] = True
-    except Exception:
+    # The packaged smoke test must write a report even on unexpected failures.
+    except Exception:  # noqa: BLE001
         report["error"] = traceback.format_exc()
     result = json.dumps(report, ensure_ascii=False, indent=2)
     if dest := os.getenv("STEADY_TEST_REPORT"):

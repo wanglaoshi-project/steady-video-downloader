@@ -125,7 +125,8 @@ def _worker(task, channel, timeout):
         emit("failed", message=message or "没有完成下载，请重试。")
     except OSError as exc:
         emit("failed", message=disk_error(exc))
-    except Exception as exc:
+    # Last boundary between the worker and the UI. Never disclose a private URL.
+    except Exception as exc:  # noqa: BLE001
         emit(
             "failed",
             message=f"下载未完成（{type(exc).__name__}），请检查链接和组件版本。",
@@ -201,23 +202,23 @@ class Manager:
             ):
                 return ""
             ident = uuid.uuid4().hex
-            task = dict(
-                id=ident,
-                url=url,
-                title=title or urlsplit(url).hostname,
-                quality=quality,
-                folder=str(Path(folder).expanduser().absolute()),
-                status="queued",
-                progress=0.0,
-                downloaded=0,
-                total=0,
-                speed=0,
-                message="",
-                path="",
-                restarts=0,
-                stalls=0,
-                offline_count=0,
-            )
+            task = {
+                "id": ident,
+                "url": url,
+                "title": title or urlsplit(url).hostname,
+                "quality": quality,
+                "folder": str(Path(folder).expanduser().absolute()),
+                "status": "queued",
+                "progress": 0.0,
+                "downloaded": 0,
+                "total": 0,
+                "speed": 0,
+                "message": "",
+                "path": "",
+                "restarts": 0,
+                "stalls": 0,
+                "offline_count": 0,
+            }
             self._save(task)
             self.jobs[ident] = task
             return ident
@@ -289,9 +290,12 @@ class Manager:
             recv.close()
             t.update(status="failed", message="无法启动下载任务。")
         else:
-            self.running[t["id"]] = dict(
-                proc=proc, pipe=recv, last=time.monotonic(), saved=0
-            )
+            self.running[t["id"]] = {
+                "proc": proc,
+                "pipe": recv,
+                "last": time.monotonic(),
+                "saved": 0,
+            }
             t.update(status="resolving", message="正在解析链接", speed=0)
         finally:
             send.close()

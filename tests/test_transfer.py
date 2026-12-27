@@ -1,9 +1,9 @@
 """Deterministic HTTP fixture. No external network, cookies or user videos."""
 
 import os
-from pathlib import Path
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from time import monotonic, sleep
 
 import pytest
@@ -11,7 +11,7 @@ import pytest
 from steady.engine import Manager
 from steady.links import extract_urls
 from steady.selftest import make_clip
-from steady.transfer import Transfer, RestartBudget, RestartLimit
+from steady.transfer import RestartBudget, RestartLimit, Transfer
 
 
 @pytest.fixture

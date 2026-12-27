@@ -12,10 +12,10 @@ def main():
         return run()
     from PySide6.QtCore import QLockFile
     from PySide6.QtWidgets import QApplication, QMessageBox
-    from steady.ui import MainWindow
 
     from steady.engine import Manager
     from steady.paths import app_data
+    from steady.ui import MainWindow
 
     app = QApplication(sys.argv)
     app.setApplicationName("Steady")
@@ -43,5 +43,6 @@ if __name__ == "__main__":
     # A windowed PyInstaller bootloader can start without console streams.
     for name in ("stdout", "stderr"):
         if getattr(sys, name) is None:
-            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+            # sys owns these streams through interpreter shutdown.
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))  # noqa: SIM115
     sys.exit(main())
