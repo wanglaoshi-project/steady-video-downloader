@@ -8,14 +8,14 @@
 
 ## 开始使用
 
-从下表下载 [v0.1.0-rc.2 预发布版](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.2)，完整解压到可写目录。GitHub 的 **Source code** 是源码，不含可执行程序。点击文件名即可下载对应的完整包。
+从下表下载 [v0.1.0-rc.3 预发布版](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.3)，完整解压到可写目录。GitHub 的 **Source code** 是源码，不含可执行程序。点击文件名即可下载对应的完整包。
 
 | 系统 | 文件名 | 启动方式 |
 | --- | --- | --- |
-| Windows x64 | [Steady-windows-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.2/Steady-windows-x64.zip) | 打开 Steady 文件夹，双击 `Steady.exe`，保留旁边的 `_internal` 文件夹。 |
-| macOS Apple 芯片 | [Steady-macos-arm64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.2/Steady-macos-arm64.zip) | 解压后打开 `Steady.app`。 |
-| macOS Intel | [Steady-macos-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.2/Steady-macos-x64.zip) | 解压后打开 `Steady.app`。 |
-| Linux x64 | [Steady-linux-x64.tar.gz](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.2/Steady-linux-x64.tar.gz) | 面向 Ubuntu 24.04 桌面环境。在解压后的 Steady 目录运行 `./Steady`。 |
+| Windows x64 | [Steady-windows-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-windows-x64.zip) | 打开 Steady 文件夹，双击 `Steady.exe`，保留旁边的 `_internal` 文件夹。 |
+| macOS Apple 芯片 | [Steady-macos-arm64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-macos-arm64.zip) | 解压后打开 `Steady.app`。 |
+| macOS Intel | [Steady-macos-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-macos-x64.zip) | 解压后打开 `Steady.app`。 |
+| Linux x64 | [Steady-linux-x64.tar.gz](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-linux-x64.tar.gz) | 面向 Ubuntu 24.04 桌面环境。在解压后的 Steady 目录运行 `./Steady`。 |
 
 完整包包含界面、下载组件、FFmpeg、FFprobe 和 Deno。首次下载仍需要网络及访问源视频的权限。预发布应用没有商业代码签名，macOS 构建未经 Apple Developer ID 签名和公证，系统可能阻止启动。遇到安全警告请先核对来源与校验值，不要为此关闭系统安全保护。
 
@@ -70,7 +70,7 @@ python main.py
 
 ## 验证和打包
 
-[查看首版实测记录](docs/verification.md)，包括 70% 卡顿恢复、批量任务、音画合并和公开网址的实际测试范围。
+[查看实测记录](docs/verification.md)，包括抖音原链接下载、70% 卡顿恢复、批量任务和音画合并。
 
 ```sh
 python -m pytest tests -q
