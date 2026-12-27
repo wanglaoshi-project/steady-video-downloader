@@ -6,6 +6,9 @@ from urllib.parse import urlsplit
 _URL = re.compile(
     r"""https?://[^\s<>"'“”‘’【】。，、；！：？（）\u200b]+""", re.IGNORECASE
 )
+_DOUYIN_SHARE = re.compile(
+    r"^https?://v\.douyin\.com/[a-z0-9_-]+/(?=[^\x00-\x7f])", re.IGNORECASE
+)
 
 
 def valid_url(url: str) -> bool:
@@ -31,6 +34,8 @@ def extract_urls(text: str) -> list[str]:
     result = {}
     for match in _URL.finditer(text):
         item = match.group().rstrip(".,;!?…")
+        if short := _DOUYIN_SHARE.match(item):
+            item = short[0]
         for left, right in (("(", ")"), ("[", "]"), ("{", "}")):
             while item.endswith(right) and item.count(left) < item.count(right):
                 item = item[:-1]

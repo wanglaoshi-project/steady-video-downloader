@@ -25,6 +25,12 @@ def site(tmp_path, monkeypatch):
             seen = hits.setdefault(current, [])
             value = self.headers.get("Range")
             seen.append((value, self.headers.get("If-Range")))
+            if current == "/error-page.mp4" and len(seen) == 1:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=UTF-8")
+                self.end_headers()
+                self.wfile.write(b"<html>address expired</html>")
+                return
             partial = value and current not in (
                 "/forget.mp4",
                 "/limited.mp4",
@@ -100,6 +106,20 @@ def test_parse_urls():
     assert (
         extract_urls("file:///c:/test http://name:pass@host/x https://site:abc/a") == []
     )
+
+
+def test_refresh_html_instead_of_caching_error_page(site, tmp_path):
+    base, data, hits = site
+    manager = Manager(tmp_path / "state")
+    try:
+        manager.add(base + "/error-page.mp4", str(tmp_path))
+        wait_until(lambda: manager.tasks()[0]["status"] in {"failed", "done"})
+        task = manager.tasks()[0]
+        assert task["status"] == "done"
+        assert Path(task["path"]).read_bytes() == data
+        assert len(hits["/error-page.mp4"]) == 2
+    finally:
+        manager.shutdown()
 
 
 @pytest.mark.parametrize(

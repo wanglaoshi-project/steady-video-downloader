@@ -170,6 +170,14 @@ class Transfer:
                 invalid = code == 416 and request_range
                 if not invalid and code not in (200, 206):
                     raise RuntimeError(f"服务器拒绝下载（HTTP {code}）。")
+                kind = (
+                    response.headers.get("Content-Type", "")
+                    .partition(";")[0]
+                    .strip()
+                    .lower()
+                )
+                if code == 200 and kind in {"text/html", "application/json"}:
+                    raise Expired("视频地址返回了提示页面，请刷新原始链接。")
                 if (
                     response.headers.get("Content-Encoding", "identity").lower()
                     != "identity"

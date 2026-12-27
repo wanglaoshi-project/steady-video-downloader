@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from yt_dlp import YoutubeDL
 from yt_dlp.utils import YoutubeDLError
 
+from . import douyin
 from .paths import tool
 from .streams import download_stream
 from .transfer import metadata, write_json
@@ -147,6 +148,9 @@ def _extract(ydl, url):
     direct = _direct(_safe_url(url))
     if direct:
         return direct
+    shared = douyin.resolve(url)
+    if shared:
+        return shared
     try:
         info = ydl.extract_info(url, download=False)
     except (YoutubeDLError, ValueError, OSError, RuntimeError) as error:
