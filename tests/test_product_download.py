@@ -1,6 +1,5 @@
 """Exercise actual transfers without contacting a shopping site."""
 
-import json
 import os
 import threading
 import time
@@ -112,9 +111,13 @@ def test_product_queue_and_partial_retry(tmp_path, product_server):
         ident = manager.add_product("", out, list(CATEGORIES), _sample())
         assert ident and not manager.add_product("", out, list(CATEGORIES), _sample())
         first = _finished(manager)
-        assert "manifest" not in first and "private" not in json.dumps(
-            manager.jobs[ident]
-        )
+        assert "manifest" not in first
+        # macOS temporary paths start with /private. Test the stored fields
+        # directly instead of looking for strings in unrelated file paths.
+        stored = manager.jobs[ident]["manifest"]
+        assert set(stored) == {"title", "assets"}
+        assert len(stored["assets"]) == 4
+        assert all(set(item) == {"kind", "url", "label"} for item in stored["assets"])
         assert first["status"] == "failed", first
         assert first["saved"] == 3 and first["count"] == 4
         folder = Path(first["path"])
