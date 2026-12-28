@@ -209,13 +209,17 @@ class TaskRow(QFrame):
         def run(action):
             return lambda: self.owner.act(action, task_id)
 
-        if state == "done":
+        if self.task.get("product") and self.task.get("path"):
+            add(
+                "folder", "打开商品文件夹", lambda: open_folder(self, self.task["path"])
+            )
+        elif state == "done":
             add("folder", "打开文件夹", lambda: open_folder(self, self.task["folder"]))
-        elif state == "paused":
+        if state == "paused":
             add("play", "继续下载", run("resume"))
         elif state in {"failed", "cancelled"}:
             add("retry", "重新尝试", run("resume"))
-        else:
+        elif state != "done":
             add("pause", "暂停下载", run("pause"))
         if state in FINISHED:
             add("clear", "移除记录", run("remove"))
@@ -226,7 +230,10 @@ class TaskRow(QFrame):
         if self.task == task:
             return
         state = task["status"]
-        changed = state != self.task.get("status")
+        product = task.get("product")
+        changed = state != self.task.get("status") or (
+            product and bool(task.get("path")) != bool(self.task.get("path"))
+        )
         self.task = dict(task)
         desc, glyph, color = STATES.get(state, ("处理中", "clock", MUTED))
         if changed:
@@ -244,8 +251,9 @@ class TaskRow(QFrame):
             )
             self.bar.setVisible(
                 state in {"downloading", "retrying", "paused", "offline"}
+                or bool(product and state == "verifying")
             )
-        host = domain(task["url"])
+        host = "网页导入" if product and not task["url"] else domain(task["url"])
         title = task["title"] or host
         if self.title.full_text != title:
             self.title.setText(title)
@@ -255,13 +263,19 @@ class TaskRow(QFrame):
             desc += f"  {progress:.1f}%"
         self.status.setText(desc)
         fields = []
+        message = task["message"]
+        if product:
+            saved, count = task.get("saved", 0), task.get("count", 0)
+            fields.append(f"已保存 {saved}/{count} 个素材" if count else "商品素材")
+            message = message.removeprefix(f"已保存 {saved}/{count}，")
         if state in {"failed", "offline", "retrying"}:
-            fields.append(task["message"])
+            fields.append(message)
         if title != host:
             fields.append(host)
-        fields.append(
-            "最高画质" if task["quality"] == "best" else f"{task['quality']}p"
-        )
+        if not product:
+            fields.append(
+                "最高画质" if task["quality"] == "best" else f"{task['quality']}p"
+            )
         if task["downloaded"]:
             size = human_size(task["downloaded"])
             if task["total"] and state != "done":
@@ -269,8 +283,8 @@ class TaskRow(QFrame):
             fields.append(size)
         if state == "downloading" and task["speed"]:
             fields.append(human_size(task["speed"]) + "/s")
-        if state == "done" and task["path"]:
+        if state == "done" and task["path"] and not product:
             fields.append(Path(task["path"]).name)
-        elif state not in {"failed", "offline", "retrying"} and task["message"]:
-            fields.append(task["message"])
+        elif state not in {"failed", "offline", "retrying"} and message:
+            fields.append(message)
         self.detail.setText("   ·   ".join(f for f in fields if f))

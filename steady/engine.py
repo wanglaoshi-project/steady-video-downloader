@@ -15,14 +15,13 @@ import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .files import publish_file, safe_name
 from .links import valid_url
 from .paths import app_data
 from .transfer import Expired, Offline, RestartBudget, Transfer, disk_error
 
 ACTIVE = {"resolving", "downloading", "merging", "verifying", "retrying"}
 FINISHED = {"done", "failed", "cancelled"}
-_BAD = re.compile(r'[\x00-\x1f\x7f<>:"/\\|?*\u202a-\u202e\u2066-\u2069]')
-_DEVICE = re.compile(r"^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)", re.IGNORECASE)
 
 
 def _folder(task):
@@ -47,25 +46,7 @@ def _publish(task, source: Path, title: str) -> str:
     ext = source.suffix.lower()
     if not re.fullmatch(r"\.[a-z0-9]{1,8}", ext):
         raise RuntimeError("文件扩展名无效。")
-    name = _BAD.sub("_", title).strip(". ") or "video"
-    name = name.encode("utf-8")[:180].decode("utf-8", "ignore").rstrip(". ")
-    if _DEVICE.match(name):
-        name = "_" + name
-    for i in range(1, 10001):
-        dest = work.parent / (name + (f" ({i})" if i > 1 else "") + ext)
-        try:
-            # Reserve the destination atomically, including on non-NTFS volumes.
-            with dest.open("xb"):
-                pass
-        except FileExistsError:
-            continue
-        try:
-            source.replace(dest)
-        except OSError:
-            dest.unlink(missing_ok=True)
-            raise
-        return str(dest)
-    raise RuntimeError("目标目录下存在太多同名视频。")
+    return str(publish_file(source, work.parent, safe_name(title, "video"), ext))
 
 
 def _guard_children():
@@ -96,8 +77,6 @@ def _worker(task, channel, timeout):
 
     try:
         _guard_children()
-        from .media import download
-
         work = _folder(task)
         work.mkdir(mode=0o700, parents=True, exist_ok=True)
         if work.is_symlink() or work.is_junction():
@@ -106,6 +85,15 @@ def _worker(task, channel, timeout):
         if task["restarts"] or restart.marker.exists():
             restart.marker.touch(exist_ok=True)
             emit("resolving", restarts=1)
+        if task.get("product"):
+            from .product_download import download_product
+
+            result = download_product(task, work, emit, restart, timeout=timeout)
+            emit("product_ready", **result)
+            return
+
+        from .media import download
+
         fetch = Transfer(emit, restart, timeout=timeout)
         for refresh in range(2):
             try:
@@ -120,7 +108,7 @@ def _worker(task, channel, timeout):
         emit("ready", source=str(source), title=title)
     except Offline as exc:
         emit("offline", message=str(exc))
-    except RuntimeError as exc:
+    except (RuntimeError, ValueError) as exc:
         message = re.sub(r"https?://\S+", "[链接]", str(exc))[:300]
         emit("failed", message=message or "没有完成下载，请重试。")
     except OSError as exc:
@@ -175,7 +163,10 @@ class Manager:
 
     def tasks(self):
         with self.lock:
-            return [dict(t) for t in reversed(self.jobs.values())]
+            rows = [dict(t) for t in reversed(self.jobs.values())]
+            for row in rows:
+                row.pop("manifest", None)
+            return rows
 
     @staticmethod
     def inspect(url):
@@ -188,16 +179,53 @@ class Manager:
     @staticmethod
     def is_playlist(url):
         from .media import is_playlist
+        from .products import is_product
 
-        return is_playlist(url)
+        return not is_product(url) and is_playlist(url)
 
     def add(self, url: str, folder: str, quality: str = "best", title: str = ""):
         url = url.strip()
         if not valid_url(url) or not re.fullmatch(r"best|\d{1,5}", quality):
             raise ValueError("链接或画质无效。")
+        from .products import is_product
+
+        if is_product(url):
+            return self.add_product(url, folder)
+        return self._enqueue(url, folder, quality, title)
+
+    def add_product(self, url, folder, kinds=None, manifest=None):
+        from .product_download import CATEGORIES, select_assets
+        from .products import is_product
+
+        url = url.strip()
+        if (url or manifest is None) and not is_product(url):
+            raise ValueError("请粘贴淘宝、天猫、1688 或阿里巴巴国际站商品链接。")
+        kinds = list(CATEGORIES) if kinds is None else list(dict.fromkeys(kinds))
+        if not kinds or not set(kinds).issubset(CATEGORIES):
+            raise ValueError("请选择需要下载的商品素材。")
+        title = ""
+        if manifest is not None:
+            manifest = select_assets(manifest, kinds)
+            title = manifest["title"]
+        return self._enqueue(
+            url,
+            folder,
+            "best",
+            title,
+            product=True,
+            kinds=kinds,
+            manifest=manifest,
+            saved=0,
+            count=len(manifest["assets"]) if manifest else 0,
+        )
+
+    def _enqueue(self, url, folder, quality, title, **extra):
         with self.lock:
             if any(
-                t["url"] == url and t["status"] not in FINISHED
+                t["url"] == url
+                and t["status"] not in FINISHED
+                and t.get("manifest") == extra.get("manifest")
+                and set(t.get("kinds", [])) == set(extra.get("kinds", []))
                 for t in self.jobs.values()
             ):
                 return ""
@@ -218,6 +246,7 @@ class Manager:
                 "restarts": 0,
                 "stalls": 0,
                 "offline_count": 0,
+                **extra,
             }
             self._save(task)
             self.jobs[ident] = task
@@ -304,9 +333,15 @@ class Manager:
     def _event(self, t, run, status, data):
         now = time.monotonic()
         changed = status != t["status"]
-        if status == "ready":
-            path = _publish(t, Path(data["source"]), str(data["title"]))
-            size = Path(path).stat().st_size
+        if status in {"ready", "product_ready"}:
+            if status == "product_ready":
+                path = data["path"]
+                size = data["downloaded"]
+                t.update(saved=data["saved"], count=data["count"])
+                t.pop("manifest", None)
+            else:
+                path = _publish(t, Path(data["source"]), str(data["title"]))
+                size = Path(path).stat().st_size
             t.update(
                 status="done",
                 title=data["title"],

@@ -7,8 +7,19 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QFrame
 
 from .links import extract_urls
+from .products import is_product
 from .style import apply_theme
 from .widgets import box, button, domain, label
+
+
+def private_clipboard(mime):
+    excluded = (
+        "ExcludeClipboardContentFromMonitorProcessing",
+        "CanIncludeInClipboardHistory",
+        "org.nspasteboard.ConcealedType",
+        "x-kde-passwordmanagerhint",
+    )
+    return any(key in name for name in mime.formats() for key in excluded)
 
 
 class LinkNotice(QFrame):
@@ -32,7 +43,8 @@ class LinkNotice(QFrame):
         root.addWidget(self.site)
         actions = box(horizontal=True)
         actions.addStretch()
-        actions.addWidget(button("选视频和画质", lambda: self.choose(True)))
+        self.select = button("选视频和画质", lambda: self.choose(True))
+        actions.addWidget(self.select)
         actions.addWidget(
             button("一键下载", lambda: self.choose(False), "download", "primary")
         )
@@ -59,6 +71,9 @@ class LinkNotice(QFrame):
 
     def present(self, urls):
         self.urls = urls
+        self.select.setText(
+            "选商品素材" if all(map(is_product, urls)) else "选视频和画质"
+        )
         self.title.setText(f"稳下   ·   发现 {len(urls)} 条链接")
         self.site.setText("、".join(dict.fromkeys(domain(url) for url in urls)))
         self.adjustSize()
@@ -121,13 +136,7 @@ class ClipboardMonitor(QObject):
             mime = clipboard.mimeData()
             if not mime or not mime.hasText():
                 return
-            excluded = (
-                "ExcludeClipboardContentFromMonitorProcessing",
-                "CanIncludeInClipboardHistory",
-                "org.nspasteboard.ConcealedType",
-                "x-kde-passwordmanagerhint",
-            )
-            if any(key in name for name in mime.formats() for key in excluded):
+            if private_clipboard(mime):
                 return
             text = mime.text()
             if sys.platform == "darwin" and not text:

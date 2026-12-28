@@ -71,6 +71,7 @@ def check(temp, report):
     from yt_dlp.version import __version__ as downloader
 
     from steady.media import inspect_url
+    from steady.product_download import verify_asset
     from steady.ui import MainWindow
 
     report.update(engine=downloader, ejs=bool(yt_dlp_ejs))
@@ -169,6 +170,18 @@ def check(temp, report):
             raise RuntimeError("Missing track after DASH merge")
         report["dash_merge"] = True
         app = QApplication.instance() or QApplication(["steady-test"])
+        # Verify the frozen app includes the codecs used by product CDN images.
+        from PySide6.QtGui import QImage
+
+        frame = QImage(32, 32, QImage.Format_RGB32)
+        frame.fill(0xFF196F61)
+        for fmt, ext in (("JPEG", ".jpg"), ("PNG", ".png"), ("WEBP", ".webp")):
+            file = temp / "product.media"
+            if not frame.save(str(file), fmt) or verify_asset(file, False) != ext:
+                raise RuntimeError(f"Product image codec unavailable: {fmt}")
+        if verify_asset(sample, True) != ".mp4":
+            raise RuntimeError("Product video check failed")
+        report["product_media"] = True
         QSettings.setDefaultFormat(QSettings.IniFormat)
         QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(temp))
         window = MainWindow(manager)

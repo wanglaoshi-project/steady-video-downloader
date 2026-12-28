@@ -89,10 +89,27 @@ def _validator(headers):
     return headers.get("Last-Modified", "")
 
 
+class _Session(requests.Session):
+    """Enforce an optional asset policy on every hop including redirects."""
+
+    def __init__(self, allowed):
+        super().__init__()
+        self.allowed = allowed
+        self.trust_env = False
+
+    def send(self, request, **kwargs):
+        if self.allowed and not self.allowed(request.url):
+            raise RuntimeError("素材地址不在支持的站点范围内。")
+        return super().send(request, **kwargs)
+
+
 class Transfer:
-    def __init__(self, emit, restart, *, timeout=30, backoff=1.0):
+    def __init__(
+        self, emit, restart, *, timeout=30, backoff=1.0, allowed=None, max_bytes=None
+    ):
         self.emit, self.restart = emit, restart
         self.timeout, self.backoff = timeout, backoff
+        self.allowed, self.max_bytes = allowed, max_bytes
 
     def __call__(self, url: str, dest: Path, headers: dict, key: str) -> Path:
         dest = Path(dest)
@@ -151,9 +168,8 @@ class Transfer:
             progress=offset * 100 / total if total else 0,
             message="正在续传" if offset else "正在连接",
         )
-        with requests.Session() as client:
+        with _Session(self.allowed) as client:
             # Use the system proxy without implicitly forwarding .netrc secrets.
-            client.trust_env = False
             proxies = requests.utils.get_environ_proxies(url)
             with client.get(
                 url,
@@ -177,7 +193,7 @@ class Transfer:
                     .lower()
                 )
                 if code == 200 and kind in {"text/html", "application/json"}:
-                    raise Expired("视频地址返回了提示页面，请刷新原始链接。")
+                    raise Expired("下载地址返回了提示页面，请刷新原始链接。")
                 if (
                     response.headers.get("Content-Encoding", "identity").lower()
                     != "identity"
@@ -213,6 +229,8 @@ class Transfer:
                             with part.open("rb") as f:
                                 f.seek(start)
                                 invalid = response.raw.read(overlap) != f.read(overlap)
+                if self.max_bytes and size > self.max_bytes:
+                    raise RuntimeError("素材超过单个文件的大小限制。")
                 if invalid:
                     # On the next attempt request the complete version. The
                     # original partial remains intact until a real body arrives.
@@ -245,6 +263,8 @@ class Transfer:
                 block = response.raw.read1(256 * 1024)
                 if not block:
                     break
+                if self.max_bytes and count + len(block) > self.max_bytes:
+                    raise RuntimeError("素材超过单个文件的大小限制。")
                 if total and count + len(block) > total:
                     raise RuntimeError("收到的内容超过文件大小，下载已停止。")
                 if output.write(block) != len(block):

@@ -7,12 +7,16 @@ from PySide6.QtCore import QMimeData, QObject, Qt, Signal
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
-from steady import widgets_clipboard
+from steady import widgets, widgets_clipboard, widgets_product
+from steady.products import is_product
 from steady.ui import MainWindow
 from steady.widgets_inspect import InspectDialog
+from steady.widgets_product import ProductDialog
 
 LINK = "https://clips.example.org/media"
 OTHER = "https://learn.example.net/demo"
+PRODUCT = "https://item.taobao.com/item.htm?id=123456789012"
+OFFER = "https://detail.1688.com/offer/123456789012.html"
 
 
 class FakeManager:
@@ -58,7 +62,14 @@ class FakeManager:
             "speed": 0,
             "path": "",
             "message": "",
+            "product": is_product(url),
         }
+        return key
+
+    def add_product(self, url, folder, kinds, manifest=None):
+        key = self.add(url, folder, title=manifest["title"] if manifest else "")
+        if key:
+            self.jobs[key].update(product=True, kinds=kinds, manifest=manifest)
         return key
 
     def pause(self, key):
@@ -276,3 +287,150 @@ def test_synthetic_clipboard_changes_and_focus_fallback(window, monkeypatch):
         monitor.enable(False)
     synthetic.dataChanged.emit()
     assert not monitor.timer.isActive()
+
+
+def test_product_picker_filters_and_preserves_other_links(window, monkeypatch):
+    def choose(dialog):
+        assert dialog.urls == [PRODUCT, OFFER]
+        assert dialog.kinds == ["main", "detail", "sku", "video"]
+        for control in dialog.checks.values():
+            control.click()
+        assert not dialog.confirm.isEnabled()
+        dialog.checks["sku"].click()
+        dialog.confirm.click()
+        return dialog.result()
+
+    monkeypatch.setattr(ProductDialog, "exec", choose)
+    window.entry.setPlainText(f"{PRODUCT}\n{LINK}\n{OFFER}\n{PRODUCT}")
+    assert window.select_quality.isVisible()
+    window.select_product.click()
+    assert window.entry.toPlainText() == LINK
+    jobs = list(window.manager.jobs.values())
+    assert [t["url"] for t in jobs] == [PRODUCT, OFFER]
+    assert all(t["kinds"] == ["sku"] for t in jobs)
+    assert window.manager.checked == []
+    assert "商品素材" in window.rows["0"].detail.full_text
+
+
+def test_product_clipboard_notice_and_cancel(window, monkeypatch):
+    def cancel(dialog):
+        assert dialog.urls == [PRODUCT]
+        return QDialog.Rejected
+
+    monkeypatch.setattr(ProductDialog, "exec", cancel)
+    window.entry.setPlainText("草稿")
+    window.monitor.filter_new([PRODUCT])
+    assert window.notice.select.text() == "选商品素材"
+    window.notice.select.click()
+    assert not window.manager.jobs
+    assert window.entry.toPlainText() == "草稿"
+    window.entry.setPlainText(PRODUCT)
+    assert not window.select_quality.isVisible()
+    window.download.click()
+    assert window.manager.jobs["0"]["product"] and not window.manager.checked
+
+
+@pytest.mark.parametrize("include", [True, False])
+def test_product_and_video_selection(window, monkeypatch, include):
+    def choose(dialog):
+        wait_for_inspection(dialog)
+        assert dialog.products == [PRODUCT]
+        assert window.manager.checked == [LINK]
+        dialog.include_products.setChecked(include)
+        dialog.entries[0][2].setCurrentIndex(1)
+        dialog.confirm.click()
+        return dialog.result()
+
+    monkeypatch.setattr(InspectDialog, "exec", choose)
+    window.entry.setPlainText(f"{LINK}\n{PRODUCT}")
+    window.select_quality.click()
+    assert window.manager.jobs["0"]["quality"] == "1080"
+    assert len(window.manager.jobs) == (2 if include else 1)
+    assert window.entry.toPlainText() == ("" if include else PRODUCT)
+
+
+def test_explicit_page_import_preview_then_confirm(window, monkeypatch):
+    class Synthetic:
+        calls = 0
+        mime = QMimeData()
+
+        def clipboard(self):
+            self.calls += 1
+            return self
+
+        def mimeData(self):
+            return self.mime
+
+    synthetic = Synthetic()
+    monkeypatch.setattr(widgets_product, "QApplication", synthetic)
+    fake_page = """
+      <h1>样品</h1><p>private text</p>
+      <div class="gallery"><img src="https://img.alicdn.com/a.jpg"></div>
+      <div class="sku"><img src="https://img.alicdn.com/b.jpg"></div>
+    """
+
+    def choose(dialog):
+        dialog.source.button(1).click()
+        assert not dialog.confirm.isEnabled()
+        assert not synthetic.calls
+        synthetic.mime.setHtml(fake_page)
+        synthetic.mime.setData("org.nspasteboard.ConcealedType", b"1")
+        dialog.read.click()
+        assert not dialog.timer.isActive()
+        assert not dialog.confirm.isEnabled()
+        synthetic.mime.removeFormat("org.nspasteboard.ConcealedType")
+        dialog.read.click()
+        deadline = time.monotonic() + 4
+        while dialog.timer.isActive() and time.monotonic() < deadline:
+            QTest.qWait(20)
+        assert not window.manager.jobs
+        assert dialog.name.full_text == "样品"
+        assert dialog.kinds == ["main", "sku"]
+        assert dialog.checks["sku"].text() == "规格图 (1)"
+        assert not dialog.checks["video"].isEnabled()
+        assert not dialog.checks["video"].isChecked()
+        dialog.checks["main"].click()
+        dialog.source.button(0).click()
+        assert dialog.kinds == ["detail", "sku", "video"]
+        dialog.source.button(1).click()
+        assert "1 个素材" in dialog.confirm.text()
+        dialog.confirm.click()
+        return dialog.result()
+
+    monkeypatch.setattr(ProductDialog, "exec", choose)
+    window.entry.setPlainText(LINK)
+    window.select_product.click()
+    assert window.entry.toPlainText() == LINK
+    item = window.manager.jobs["0"]
+    assert item["kinds"] == ["sku"]
+    assert item["manifest"]["title"] == "样品"
+    assert len(item["manifest"]["assets"]) == 2
+    assert "private text" not in repr(item)
+    assert "网页导入" in window.rows["0"].detail.full_text
+
+
+@pytest.mark.parametrize("status", ["failed", "done"])
+def test_product_folder_for_completed_or_partial_task(window, status, monkeypatch):
+    window.submit([PRODUCT], False)
+    task = window.manager.jobs["0"]
+    task.update(
+        title="样品" * 100,
+        status=status,
+        path="/mock/样品",
+        count=3,
+        saved=2 if status == "failed" else 3,
+        message="已保存 2/3，部分失败" if status == "failed" else "",
+    )
+    window.refresh()
+    row = window.rows["0"]
+    assert f"已保存 {task['saved']}/3 个素材" in row.detail.full_text
+    assert row.detail.full_text.count("已保存") == 1
+    assert "最高画质" not in row.detail.full_text
+    opened = []
+    monkeypatch.setattr(widgets, "open_folder", lambda _, path: opened.append(path))
+    row.actions.itemAt(0).widget().click()
+    assert opened == [task["path"]]
+    if status == "failed":
+        assert "部分失败" in row.detail.full_text
+        row.actions.itemAt(1).widget().click()
+        assert task["status"] == "queued"

@@ -25,16 +25,25 @@ Each archive has a matching SHA-256 file on the release page. The prerelease lac
 
 ## Start a batch
 
-1. Paste one or more links into **视频链接**. Clipboard detection (**剪贴板识别**) is optional. If your desktop restricts access, switch back to Steady or paste manually.
+1. Paste one or more links into **视频或商品链接**. Clipboard detection (**剪贴板识别**) is optional. If your desktop restricts access, switch back to Steady or paste manually.
 2. Choose a destination with **更改**. Select **一键下载** for the highest available quality, or **选视频和画质** to choose individual videos and resolutions.
 3. Find finished videos under **已完成**. If a task fails, open **未完成** and select **重新尝试** to retry. Removing an unfinished task also removes its partial files.
 
 Steady runs up to three downloads at once by default. After about 30 seconds without new data, it tries to resume. If the server cannot safely resume a transfer, Steady can restart it from the beginning once. Closing and reopening the app preserves that limit.
 
+## Product images and videos
+
+Starting with `v0.1.0-rc.4`, paste Taobao, Tmall, 1688 or Alibaba.com product links. **一键下载** saves available assets in a folder per product. Use **商品素材** to select gallery images, description images, variant photos or product videos. Retry skips unchanged files already saved by the task.
+
+![Product media dialog with a sample item number](docs/product.png)
+
+If the site requires login or loads images dynamically, open a product you have permission to save in your browser. Scroll through the description, select all and copy the page content. Choose **商品素材 → 导入已复制的网页 → 读取已复制的网页**, review the counts and confirm. The clipboard may omit videos or unloaded images. Steady parses the copied HTML locally without running scripts or saving the page. Pending imports keep the selected asset URLs and labels in the local queue for recovery. Steady drops that list on completion.
+
 ## What works
 
 | Source | Test coverage |
 | --- | --- |
+| Shopping sites | One Alibaba.com listing yielded six gallery and four variant images downloaded on Windows. Taobao, Tmall and 1688 samples required login or verification. Direct downloads from those samples remain unverified. |
 | Douyin | Two short links and one featured-page link downloaded on Windows. All three 720p files passed full audio and video decoding. The public share page determines quality and any watermark stays in place. |
 | YouTube and Bilibili | Sample pages returned titles, durations and quality options. Full downloads from those sites remain unverified. |
 | Direct MP4 and embedded video | Both routes produced identical files for a public test clip. |

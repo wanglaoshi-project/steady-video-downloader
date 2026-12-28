@@ -47,7 +47,7 @@ def duration(seconds):
 
 
 class InspectDialog(QDialog):
-    def __init__(self, parent, urls):
+    def __init__(self, parent, urls, *, products=()):
         super().__init__(parent)
         self.setWindowTitle("选择视频和画质 · 稳下")
         apply_theme(self)
@@ -64,6 +64,7 @@ class InspectDialog(QDialog):
         self.seen = set()
         self.errors = 0
         self.selected = []
+        self.products = products
         root = box(self, margins=(22, 22, 22, 22), spacing=14)
         title = box(horizontal=True)
         title.addWidget(label("选择视频和画质", "title"))
@@ -106,6 +107,13 @@ class InspectDialog(QDialog):
         self.table.itemChanged.connect(self.update_count)
         content.addWidget(self.table)
         root.addWidget(frame, 1)
+        if products:
+            self.include_products = QCheckBox(
+                f"同时下载 {len(products)} 件商品的全部可用图片和视频"
+            )
+            self.include_products.setChecked(True)
+            self.include_products.toggled.connect(self.update_count)
+            root.addWidget(self.include_products)
         end = box(horizontal=True)
         self.info = label(style="hint", elide=True)
         end.addWidget(self.info, 1)
@@ -235,7 +243,9 @@ class InspectDialog(QDialog):
         count = sum(item.checkState() == Qt.Checked for _, item, _ in self.entries)
         self.all.setChecked(bool(self.entries) and count == len(self.entries))
         self.all.setEnabled(bool(self.entries) and self.parsed == self.total)
-        self.info.setText(f"已选择 {count} 条" if self.entries else "")
+        if self.products and self.include_products.isChecked():
+            count += len(self.products)
+        self.info.setText(f"已选择 {count} 条" if self.entries or count else "")
         self.confirm.setEnabled(
             bool(count) and self.parsed == self.total and not self.loading
         )
@@ -246,5 +256,7 @@ class InspectDialog(QDialog):
             for info, item, control in self.entries
             if item.checkState() == Qt.Checked
         ]
+        if self.products and self.include_products.isChecked():
+            self.selected.extend((url, "best", "") for url in self.products)
         if self.selected:
             self.accept()
