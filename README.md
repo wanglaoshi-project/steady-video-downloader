@@ -2,6 +2,8 @@
 
 **一条卡住，其他照下。** 复制抖音分享文字，或一次粘贴多条视频链接。稳下会自动识别剪贴板里的链接，为每条视频单独保存进度，断流后自动重试，支持断点续传。
 
+**一件商品，一个文件夹。** 粘贴淘宝、天猫、1688 或阿里巴巴国际站商品链接，按需保存主图、详情图、规格图和商品视频。[查看商品素材用法和限制](#商品图片与视频)
+
 Steady is a free, open-source video downloader for Windows, macOS and Linux. Download Douyin videos in batches and resume interrupted transfers. [English guide →](README.en.md)
 
 **[下载完整版](#开始使用)**　·　[商品图片与视频](#商品图片与视频)　·　[抖音视频下载](#抖音链接)　·　[支持范围](#支持范围与隐私)　·　[实测记录](docs/verification.md)　·　[反馈问题](https://github.com/wanglaoshi-project/steady-video-downloader/issues)
@@ -12,16 +14,16 @@ Steady is a free, open-source video downloader for Windows, macOS and Linux. Dow
 
 ## 开始使用
 
-选择你的系统，点击文件名下载 [v0.1.0-rc.3 预发布版](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.3)，再完整解压到可写目录。无需另装 Python、yt-dlp 或 FFmpeg。GitHub 的 **Source code** 只包含源码。
+选择你的系统，点击文件名下载 [v0.1.0-rc.4 预发布版](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.4)，再完整解压到可写目录。无需另装 Python、yt-dlp 或 FFmpeg。GitHub 的 **Source code** 只包含源码。
 
 | 系统 | 文件名 | 启动方式 |
 | --- | --- | --- |
-| Windows x64 | [Steady-windows-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-windows-x64.zip) | 打开 Steady 文件夹，双击 `Steady.exe`，保留旁边的 `_internal` 文件夹。 |
-| macOS Apple 芯片 | [Steady-macos-arm64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-macos-arm64.zip) | 解压后打开 `Steady.app`。 |
-| macOS Intel | [Steady-macos-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-macos-x64.zip) | 解压后打开 `Steady.app`。 |
-| Linux x64 | [Steady-linux-x64.tar.gz](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-linux-x64.tar.gz) | 面向 Ubuntu 24.04 桌面环境。在解压后的 Steady 目录运行 `./Steady`。 |
+| Windows x64 | [Steady-windows-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-windows-x64.zip) | 打开 Steady 文件夹，双击 `Steady.exe`，保留旁边的 `_internal` 文件夹。 |
+| macOS Apple 芯片 | [Steady-macos-arm64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-macos-arm64.zip) | 解压后打开 `Steady.app`。 |
+| macOS Intel | [Steady-macos-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-macos-x64.zip) | 解压后打开 `Steady.app`。 |
+| Linux x64 | [Steady-linux-x64.tar.gz](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-linux-x64.tar.gz) | 面向 Ubuntu 24.04 桌面环境。在解压后的 Steady 目录运行 `./Steady`。 |
 
-完整包包含界面、下载组件、FFmpeg、FFprobe 和 Deno。首次下载仍需要网络及访问源视频的权限。预发布应用没有商业代码签名，macOS 构建未经 Apple Developer ID 签名和公证，系统可能阻止启动。遇到安全警告请先核对来源与校验值，不要为此关闭系统安全保护。
+完整包包含界面、下载组件、FFmpeg、FFprobe 和 Deno。下载时需要网络及访问相应素材的权限。预发布应用没有商业代码签名，macOS 构建未经 Apple Developer ID 签名和公证，系统可能阻止启动。遇到安全警告请先核对来源与校验值，不要为此关闭系统安全保护。
 
 1. 复制视频网页链接、带链接的分享文字或多行网址。点击“粘贴”，也可以直接粘贴到输入框。
 2. 选好文件夹。点“一键下载”会为每条视频选择最高可用画质。点“选视频和画质”可以只选部分条目，也能修改单条清晰度。

@@ -4,7 +4,7 @@
 
 **One stalled video doesn’t stop your queue.** Paste a batch of links, pick a quality for each video, or let Steady choose the highest available. Each download saves its own progress and retries independently.
 
-Steady handles Douyin share links and direct video URLs. It uses yt-dlp to find videos on other sites. The desktop interface is currently in Chinese. The steps below include the button labels you’ll see in the app.
+Steady handles Douyin share links and direct video URLs. It uses yt-dlp to find videos on other sites. You can also [save product photos and videos](#product-images-and-videos) from supported Taobao, Tmall, 1688 and Alibaba.com pages. The desktop interface is currently in Chinese. The steps below include the button labels you’ll see in the app.
 
 > In a Windows test with 10 queued downloads, we stopped one connection at 70%. The other nine finished before the stalled download resumed about 31 seconds later. All ten files matched their sources byte for byte. [Test details in Chinese](docs/verification.md)
 
@@ -12,14 +12,14 @@ Steady handles Douyin share links and direct video URLs. It uses yt-dlp to find 
 
 ## Download Steady
 
-Download one archive and extract the entire folder. The [v0.1.0-rc.3 prerelease](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.3) includes yt-dlp, FFmpeg, FFprobe and Deno. You don’t need to install Python or use the command line to set up these tools.
+Download one archive and extract the entire folder. The [v0.1.0-rc.4 prerelease](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.4) includes yt-dlp, FFmpeg, FFprobe and Deno. You don’t need to install Python or use the command line to set up these tools.
 
 | Platform | Full package | Launch |
 | --- | --- | --- |
-| Windows x64 | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-windows-x64.zip) | Open `Steady.exe` and keep the adjacent `_internal` folder in place. |
-| macOS, Apple silicon | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-macos-arm64.zip) | Open `Steady.app`. |
-| macOS, Intel | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-macos-x64.zip) | Open `Steady.app`. Tested on macOS 26. |
-| Linux x64 | [Download tar.gz](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.3/Steady-linux-x64.tar.gz) | Run `./Steady` from the extracted directory. Tested on Ubuntu 24.04. |
+| Windows x64 | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-windows-x64.zip) | Open `Steady.exe` and keep the adjacent `_internal` folder in place. |
+| macOS, Apple silicon | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-macos-arm64.zip) | Open `Steady.app`. |
+| macOS, Intel | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-macos-x64.zip) | Open `Steady.app`. Tested on macOS 26. |
+| Linux x64 | [Download tar.gz](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-linux-x64.tar.gz) | Run `./Steady` from the extracted directory. Tested on Ubuntu 24.04. |
 
 Each archive has a matching SHA-256 file on the release page. The prerelease lacks commercial code signing. The macOS app has no Apple Developer ID signature or notarization, so macOS may block it.
 
