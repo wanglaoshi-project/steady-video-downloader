@@ -2,35 +2,19 @@ name: Steady desktop
 
 on:
   push:
-    branches: [main]
-    tags: ["v*-rc.*"]
-  pull_request:
-  workflow_dispatch:
+    branches: [ci/rc4-apple-silicon]
 
 permissions:
   contents: read
 
-concurrency:
-  group: steady-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
-
 jobs:
   desktop:
-    name: ${{ matrix.target }}
-    # The matching release tag builds the same commit once for all platforms.
-    if: github.ref != 'refs/heads/main' || !startsWith(github.event.head_commit.message, 'Release v')
+    name: macos-arm64
     strategy:
-      fail-fast: false
       matrix:
         include:
-          - runner: windows-2022
-            target: windows-x64
-          - runner: ubuntu-24.04
-            target: linux-x64
-          - runner: macos-15
+          - runner: macos-26
             target: macos-arm64
-          - runner: macos-26-intel
-            target: macos-x64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
@@ -41,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: 3f4c956ec163577b94abb4013a1f51f236c29754
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -95,36 +80,3 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
-
-  prerelease:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref, '-rc.')
-    needs: desktop
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: candidate-*
-          path: candidates
-          merge-multiple: true
-      - name: Check all four packages and publish a prerelease
-        working-directory: candidates
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          files=(Steady-windows-x64.zip Steady-linux-x64.tar.gz Steady-macos-arm64.zip Steady-macos-x64.zip)
-          for asset in "${files[@]}"; do
-            test -s "$asset"
-            sha256sum --check "$asset.sha256"
-          done
-          notes="预发布测试版，含下载和音视频组件。按系统与处理器选择一个完整压缩包，解压全部文件。macOS 构建未进行 Apple Developer ID 签名和公证。使用范围和已知限制见仓库说明。"
-          if [[ "$TAG" == "v0.1.0-rc.4" ]]; then
-            notes="新增「商品素材」入口。粘贴淘宝、天猫、1688 或阿里巴巴国际站商品链接，可选择主图、详情图、规格图和商品视频，按商品名分类保存。遇到登录或验证页，请在浏览器中加载有权访问的商品内容，全选复制后用「导入已复制的网页」。只能识别页面实际提供的素材。"$'\n\n'"$notes"
-          fi
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "稳下 Steady $TAG" \
-            --notes "$notes" \
-            "${files[@]}" "${files[@]/%/.sha256}"
