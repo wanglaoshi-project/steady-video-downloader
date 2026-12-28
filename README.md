@@ -1,14 +1,18 @@
-# 稳下 Steady
+# 稳下 Steady · 开源批量视频下载器
 
-跨平台桌面视频下载工具。把一条或多条视频链接粘贴进窗口，按最高可用画质下载，也可以逐条选画质。一个任务断流时，队列里的其他视频继续下载。
+**一条卡住，其他照下。** 复制抖音分享文字，或一次粘贴多条视频链接。稳下会自动识别剪贴板里的链接，为每条视频单独保存进度，断流后自动重试，支持断点续传。
 
-[下载完整包](https://github.com/wanglaoshi-project/steady-video-downloader/releases) · [查看构建结果](https://github.com/wanglaoshi-project/steady-video-downloader/actions) · [报告问题](https://github.com/wanglaoshi-project/steady-video-downloader/issues)
+Steady is a free, open-source video downloader for Windows, macOS and Linux. Download Douyin videos in batches and resume interrupted transfers. [English guide →](README.en.md)
+
+**[下载完整版](#开始使用)**　·　[抖音视频下载](#抖音链接)　·　[支持范围](#支持范围与隐私)　·　[实测记录](docs/verification.md)　·　[反馈问题](https://github.com/wanglaoshi-project/steady-video-downloader/issues)
+
+> **10 条任务，1 条卡在 70%。** 在 Windows 模拟断流测试中，其余 9 条先后完成。卡住的那条约 31 秒后从原位置续传，最终 10 份文件都与源文件逐字节一致。[查看复测方法](docs/verification.md#复测)
 
 ![稳下桌面端的批量下载和断点恢复界面，任务为演示数据](docs/queue.png)
 
 ## 开始使用
 
-从下表下载 [v0.1.0-rc.3 预发布版](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.3)，完整解压到可写目录。GitHub 的 **Source code** 是源码，不含可执行程序。点击文件名即可下载对应的完整包。
+选择你的系统，点击文件名下载 [v0.1.0-rc.3 预发布版](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.3)，再完整解压到可写目录。无需另装 Python、yt-dlp 或 FFmpeg。GitHub 的 **Source code** 只包含源码。
 
 | 系统 | 文件名 | 启动方式 |
 | --- | --- | --- |
@@ -25,6 +29,8 @@
 4. 如果某条未完成，检查提示后重试。清理记录不会删除已保存的成品。移除未完成的任务会同时删除它的临时文件。
 
 ### 抖音链接
+
+我们在 Windows 上用 2 条抖音短链接和 1 条精选页链接做了实测。三条视频都成功下载为 720p MP4，音频和视频从头到尾解码通过。[查看抖音测试记录](docs/verification.md)
 
 从 `v0.1.0-rc.3` 起，支持粘贴抖音分享文字、`v.douyin.com` 短链接、`/video/` 作品链接和带 `modal_id` 的精选页链接。旧版解析失败的任务可以在新版本的“未完成”列表里点“重新尝试”，不需要删除记录。
 
@@ -52,6 +58,13 @@
 
 ## 支持范围与隐私
 
+| 链接类型 | 已验证的范围 |
+| --- | --- |
+| 抖音 Douyin | 公开分享页、短链接和精选页。Windows 完整包已实测下载。 |
+| B 站（Bilibili）、YouTube | 公开样本已解析出标题、时长和可选画质。尚未验证完整下载。 |
+| MP4 直链、网页内嵌视频 | 已从两个入口下载同一测试视频，文件校验值一致。 |
+| HLS（M3U8）、MPEG-DASH | 用本地样本测试了画质选择、缺片检测和音视频合并。 |
+
 支持普通 HTTP(S) 视频文件、可解析网页、未加密的 HLS 和 DASH 点播。网页解析使用 [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)。平台改版、地区、授权要求和媒体格式都会影响结果。站点清单不代表所有链接均已测试。仅下载本人拥有或获准保存的内容。暂不提供直播录制、加密流解密或登录凭据导入。
 
 剪贴板识别可以随时关闭。程序在本机识别链接，点击下载或选画质后才请求对应网站。系统限制后台识别时，切回窗口或使用手动粘贴。Linux Wayland 环境可能只能读取最近一次复制的内容。
@@ -70,7 +83,7 @@ python main.py
 
 ## 验证和打包
 
-[查看实测记录](docs/verification.md)，包括抖音原链接下载、70% 卡顿恢复、批量任务和音画合并。
+[查看构建结果](https://github.com/wanglaoshi-project/steady-video-downloader/actions) · [查看实测记录](docs/verification.md)
 
 ```sh
 python -m pytest tests -q
@@ -84,3 +97,5 @@ python tools/build.py --prepared
 ## 开源许可
 
 本项目独立开发，使用 [GPL-3.0-or-later](LICENSE)。各第三方组件的许可、源码和构建资料见 [第三方组件说明](THIRD_PARTY.md)。
+
+如果稳下帮你省下了从头再下的时间，欢迎在页面右上角点个 **Star**。遇到反复卡住的链接，也欢迎[反馈问题](https://github.com/wanglaoshi-project/steady-video-downloader/issues/new/choose)。
