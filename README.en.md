@@ -12,14 +12,14 @@ Steady handles Douyin share links and direct video URLs. It uses yt-dlp to find 
 
 ## Download Steady
 
-Download one archive and extract the entire folder. The [v0.1.0-rc.4 prerelease](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.4) includes yt-dlp, FFmpeg, FFprobe and Deno. You don’t need to install Python or use the command line to set up these tools.
+Download one archive and extract the entire folder. The [v0.1.0-rc.5 prerelease](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.5) includes yt-dlp, FFmpeg, FFprobe and Deno. You don’t need to install Python or use the command line to set up these tools.
 
 | Platform | Full package | Launch |
 | --- | --- | --- |
-| Windows x64 | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-windows-x64.zip) | Open `Steady.exe` and keep the adjacent `_internal` folder in place. |
-| macOS, Apple silicon | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-macos-arm64.zip) | Open `Steady.app`. |
-| macOS, Intel | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-macos-x64.zip) | Open `Steady.app`. Tested on macOS 26. |
-| Linux x64 | [Download tar.gz](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-linux-x64.tar.gz) | Run `./Steady` from the extracted directory. Tested on Ubuntu 24.04. |
+| Windows x64 | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.5/Steady-windows-x64.zip) | Open `Steady.exe` and keep the adjacent `_internal` folder in place. |
+| macOS, Apple silicon | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.5/Steady-macos-arm64.zip) | Open `Steady.app`. |
+| macOS, Intel | [Download ZIP](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.5/Steady-macos-x64.zip) | Open `Steady.app`. Tested on macOS 26. |
+| Linux x64 | [Download tar.gz](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.5/Steady-linux-x64.tar.gz) | Run `./Steady` from the extracted directory. Tested on Ubuntu 24.04. |
 
 Each archive has a matching SHA-256 file on the release page. The prerelease lacks commercial code signing. The macOS app has no Apple Developer ID signature or notarization, so macOS may block it.
 
@@ -44,7 +44,7 @@ If the site requires login or loads images dynamically, open a product you have 
 | Source | Test coverage |
 | --- | --- |
 | Shopping sites | One Alibaba.com listing yielded six gallery and four variant images downloaded on Windows. Taobao, Tmall and 1688 samples required login or verification. Direct downloads from those samples remain unverified. |
-| Douyin | Starting in rc.5, Steady measures MP4 video tracks, ranks actual resolutions and skips the watermarked share fallback. A Windows sample listed as 1440p had a 1080p player stream with no platform logo in the sampled frames or appended outro. Playback renditions can be transcoded. Steady leaves creator branding intact. |
+| Douyin | Starting in rc.5, Steady checks the actual MP4 resolution and skips watermarked share links. On one clip, the old version saved a 720p copy with a moving Douyin logo and an extra outro. The new version found a 1080p stream. We checked the two logo positions across all 2,366 frames and found no Douyin logo. The outro was also absent. Playback streams may be transcoded. Steady leaves creator branding intact. |
 | YouTube and Bilibili | Sample pages returned titles, durations and quality options. Full downloads from those sites remain unverified. |
 | Direct MP4 and embedded video | Both routes produced identical files for a public test clip. |
 | Unencrypted HLS and MPEG-DASH | Local fixtures cover quality selection, missing segments and merging separate audio and video tracks. |

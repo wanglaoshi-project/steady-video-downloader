@@ -14,14 +14,14 @@ Steady is a free, open-source video downloader for Windows, macOS and Linux. Dow
 
 ## 开始使用
 
-选择你的系统，点击文件名下载 [v0.1.0-rc.4 预发布版](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.4)，再完整解压到可写目录。无需另装 Python、yt-dlp 或 FFmpeg。GitHub 的 **Source code** 只包含源码。
+选择你的系统，点击文件名下载 [v0.1.0-rc.5 预发布版](https://github.com/wanglaoshi-project/steady-video-downloader/releases/tag/v0.1.0-rc.5)，再完整解压到可写目录。无需另装 Python、yt-dlp 或 FFmpeg。GitHub 的 **Source code** 只包含源码。
 
 | 系统 | 文件名 | 启动方式 |
 | --- | --- | --- |
-| Windows x64 | [Steady-windows-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-windows-x64.zip) | 打开 Steady 文件夹，双击 `Steady.exe`，保留旁边的 `_internal` 文件夹。 |
-| macOS Apple 芯片 | [Steady-macos-arm64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-macos-arm64.zip) | 解压后打开 `Steady.app`。 |
-| macOS Intel | [Steady-macos-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-macos-x64.zip) | 解压后打开 `Steady.app`。 |
-| Linux x64 | [Steady-linux-x64.tar.gz](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.4/Steady-linux-x64.tar.gz) | 面向 Ubuntu 24.04 桌面环境。在解压后的 Steady 目录运行 `./Steady`。 |
+| Windows x64 | [Steady-windows-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.5/Steady-windows-x64.zip) | 打开 Steady 文件夹，双击 `Steady.exe`，保留旁边的 `_internal` 文件夹。 |
+| macOS Apple 芯片 | [Steady-macos-arm64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.5/Steady-macos-arm64.zip) | 解压后打开 `Steady.app`。 |
+| macOS Intel | [Steady-macos-x64.zip](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.5/Steady-macos-x64.zip) | 解压后打开 `Steady.app`。 |
+| Linux x64 | [Steady-linux-x64.tar.gz](https://github.com/wanglaoshi-project/steady-video-downloader/releases/download/v0.1.0-rc.5/Steady-linux-x64.tar.gz) | 面向 Ubuntu 24.04 桌面环境。在解压后的 Steady 目录运行 `./Steady`。 |
 
 完整包包含界面、下载组件、FFmpeg、FFprobe 和 Deno。下载时需要网络及访问相应素材的权限。预发布应用没有商业代码签名，macOS 构建未经 Apple Developer ID 签名和公证，系统可能阻止启动。遇到安全警告请先核对来源与校验值，不要为此关闭系统安全保护。
 
@@ -48,7 +48,7 @@ Steady is a free, open-source video downloader for Windows, macOS and Linux. Dow
 
 从 `v0.1.0-rc.3` 起，支持粘贴抖音分享文字、`v.douyin.com` 短链接、`/video/` 作品链接和带 `modal_id` 的精选页链接。旧版解析失败的任务可以在新版本的“未完成”列表里点“重新尝试”，不需要删除记录。
 
-一条 Windows 实测作品的页面尺寸为 2560×1440，但实际最高播放档为 **1920×1080**。该播放版的抽查画面中没有抖音移动角标，结尾也没有分享片尾。[查看测试方法和限制](docs/verification.md)
+同一条作品，旧版保存的是带抖音角标和片尾的 720p 分享版。新版找到的最高播放档是 **1080p**，我们逐帧核对了原角标所在的两个位置，未发现抖音角标，分享片尾也消失了。页面标注的 1440p 实际返回 1080p，因此画质列表只显示真实分辨率。[查看这条样片的验证记录](docs/verification.md)
 
 播放版可能经过平台转码，不能保证与作者上传文件完全一致。稳下不裁切或涂抹画面，不移除创作者已嵌入的标识，不读取浏览器登录信息。私密、限制下载、已下架、需要验证的作品和图文相册暂不支持。
 
