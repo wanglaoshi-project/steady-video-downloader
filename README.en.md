@@ -44,7 +44,7 @@ If the site requires login or loads images dynamically, open a product you have 
 | Source | Test coverage |
 | --- | --- |
 | Shopping sites | One Alibaba.com listing yielded six gallery and four variant images downloaded on Windows. Taobao, Tmall and 1688 samples required login or verification. Direct downloads from those samples remain unverified. |
-| Douyin | Two short links and one featured-page link downloaded on Windows. All three 720p files passed full audio and video decoding. The public share page determines quality and any watermark stays in place. |
+| Douyin | Starting in rc.5, Steady measures MP4 video tracks, ranks actual resolutions and skips the watermarked share fallback. A Windows sample listed as 1440p had a 1080p player stream with no platform logo in the sampled frames or appended outro. Playback renditions can be transcoded. Steady leaves creator branding intact. |
 | YouTube and Bilibili | Sample pages returned titles, durations and quality options. Full downloads from those sites remain unverified. |
 | Direct MP4 and embedded video | Both routes produced identical files for a public test clip. |
 | Unencrypted HLS and MPEG-DASH | Local fixtures cover quality selection, missing segments and merging separate audio and video tracks. |

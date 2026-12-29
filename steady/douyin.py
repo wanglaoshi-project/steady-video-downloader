@@ -1,12 +1,18 @@
 """Resolve Douyin public share pages, without desktop cookies or signed API calls."""
 
 import json
+import math
 import re
-from urllib.parse import parse_qs, urljoin, urlsplit
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import parse_qs, unquote, urlencode, urljoin, urlsplit
 
 import requests
 
+from .links import valid_url
+
 _SHARE = "https://www.iesdouyin.com/share/video/{}/"
+_PLAYER = "https://aweme.snssdk.com/aweme/v1/play/"
+_MAX_CANDIDATES = 8
 _MOBILE = (
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) "
     "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1"
@@ -30,6 +36,7 @@ _DATA = re.compile(r"window\._ROUTER_DATA\s*=\s*")
 _NO_VIDEO = "抖音分享页未提供该作品的公开视频。请确认作品可访问，或重新复制分享链接。"
 _PRIVATE = "该抖音作品限制访问或保存，无法下载。"
 _SHORT_ERROR = "抖音短链接无法跳转到视频。请在抖音中重新复制该作品的分享链接。"
+_NO_PLAYER = "未找到可验证的抖音播放源，已跳过带水印的分享版。"
 
 
 def _target(url):
@@ -107,34 +114,165 @@ def _item(html, ident):
     raise RuntimeError(_NO_VIDEO)
 
 
-def _format(video):
-    for url in (video.get("play_addr") or {}).get("url_list") or []:
-        p = urlsplit(url)
+def is_media_url(url):
+    """Validate both player candidates and each subsequent redirect."""
+    if not isinstance(url, str) or not valid_url(url):
+        return False
+    p = urlsplit(url)
+    if (
+        p.scheme != "https"
+        or p.port is not None
+        or not re.fullmatch(r"[a-z0-9.-]+", p.hostname)
+        or not any(p.hostname == h or p.hostname.endswith("." + h) for h in _MEDIA)
+        or "playwm" in unquote(p.path).lower()
+    ):
+        return False
+    fields = parse_qs(p.query)
+    return not any(
+        value.lower() not in {"0", "false", "none"}
+        for k, values in fields.items()
+        if k.lower() in {"watermark", "is_watermark", "logo_name"}
+        for value in values
+    )
+
+
+def _player_choices(video, address):
+    """Use only a matching, public video ID from the standard Douyin player."""
+    uri = address.get("uri")
+    if not isinstance(uri, str) or not re.fullmatch(r"[\w-]{1,128}", uri, re.ASCII):
+        return
+    for source in address.get("url_list") or []:
+        if not isinstance(source, str) or not valid_url(source):
+            continue
+        p = urlsplit(source)
         if (
             p.scheme != "https"
-            or not p.hostname
-            or p.username is not None
-            or p.port is not None
+            or p.netloc != "aweme.snssdk.com"
+            or p.path.rstrip("/") not in {"/aweme/v1/playwm", "/aweme/v1/play"}
         ):
             continue
-        if not any(p.hostname == d or p.hostname.endswith("." + d) for d in _MEDIA):
+        query = parse_qs(p.query, keep_blank_values=True)
+        if query.get("video_id") != [uri] or query.keys() - {
+            "video_id",
+            "ratio",
+            "line",
+            "logo_name",
+        }:
             continue
-        # The dimensions on the work itself may describe the original upload.
-        # Prefer the rendition advertised by the public player.
-        ratio = parse_qs(p.query).get("ratio", [""])[0]
-        match = re.fullmatch(r"([0-9]{2,4})p", ratio)
-        return {
-            "format_id": "share-" + (ratio if match else "default"),
-            "url": url,
+        short = min(int(video.get(key) or 0) for key in ("width", "height"))
+        for size in (720, 1080, 1440, 2160):
+            if size == 720 or short >= size:
+                params = {"video_id": uri, "ratio": f"{size}p", "line": 0}
+                yield _PLAYER + "?" + urlencode(params)
+        return
+
+
+def _restricted(entry):
+    return (
+        entry.get("allow_download") in (False, 0, "0", "false")
+        or entry.get("prevent_download")
+        or entry.get("has_drm")
+    )
+
+
+def _candidates(video):
+    """Bound network work and select only one mirror per published rendition."""
+    primary = video.get("play_addr") or {}
+    choices = dict.fromkeys(_player_choices(video, primary))
+    addresses = [
+        primary,
+        video.get("play_addr_h264"),
+        video.get("play_addr_265"),
+        video.get("play_addr_h265"),
+    ]
+    for rate in video.get("bit_rate") or []:
+        if isinstance(rate, dict) and not _restricted(rate):
+            addresses.append(rate.get("play_addr"))
+    for address in addresses:
+        if not isinstance(address, dict) or _restricted(address):
+            continue
+        for url in address.get("url_list") or []:
+            if not is_media_url(url):
+                continue
+            parsed = urlsplit(url)
+            if parsed.hostname == "aweme.snssdk.com" and address.get("uri"):
+                ids = parse_qs(parsed.query).get("video_id")
+                if ids and ids != [address["uri"]]:
+                    continue
+            choices[url] = None
+            break
+        if len(choices) >= _MAX_CANDIDATES:
+            break
+    return list(choices)
+
+
+def _probe(url, headers):
+    from .mp4probe import probe
+
+    return probe(url, headers)
+
+
+def _formats(video):
+    candidates = _candidates(video)
+    if not candidates:
+        raise RuntimeError(_NO_PLAYER)
+    duration = int(video.get("duration") or 0) / 1000
+    headers = {"User-Agent": _MOBILE, "Referer": "https://www.iesdouyin.com/"}
+
+    def measure(url):
+        try:
+            info = _probe(url, headers.copy())
+            if not is_media_url(info["url"]):
+                return None
+            if min(info["width"], info["height"], info["filesize"]) <= 0:
+                return None
+            seconds = info["duration"]
+            if not math.isfinite(seconds) or seconds <= 0:
+                return None
+            # Exclude previews and renditions with an appended platform outro.
+            if duration and abs(seconds - duration) > 1.5:
+                return None
+            return info
+        except (
+            RuntimeError,
+            requests.RequestException,
+            ValueError,
+            TypeError,
+            KeyError,
+        ):
+            return None
+
+    # A requested 1440p variant can deliver the same 1080p track as a lower
+    # request. Keep one verified file per actual short side, favouring bitrate.
+    by_size = {}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for item in pool.map(measure, candidates):
+            if not item:
+                continue
+            size = min(item["width"], item["height"])
+            previous = by_size.get(size)
+            if previous and (
+                previous["filesize"] / previous["duration"]
+                >= item["filesize"] / item["duration"]
+            ):
+                continue
+            by_size[size] = item
+    if not by_size:
+        raise RuntimeError(_NO_PLAYER)
+    return [
+        {
+            "format_id": f"player-{size}p",
+            "url": item["url"],
             "protocol": "https",
             "ext": "mp4",
-            "height": int(match[1]) if match else None,
-            "http_headers": {
-                "User-Agent": _MOBILE,
-                "Referer": "https://www.iesdouyin.com/",
-            },
+            "width": item["width"],
+            "height": item["height"],
+            "filesize": item["filesize"],
+            "duration": item["duration"],
+            "http_headers": headers,
         }
-    raise RuntimeError(_NO_VIDEO)
+        for size, item in sorted(by_size.items())
+    ]
 
 
 def resolve(url):
@@ -153,23 +291,22 @@ def resolve(url):
             status.get("is_private")
             or status.get("is_delete")
             or any(
-                obj.get("allow_download") in (False, 0)
-                for obj in (item, status, control)
+                _restricted(obj)
+                for obj in (item, status, control, video, video.get("play_addr") or {})
             )
-            or item.get("prevent_download")
-            or video.get("has_drm")
         ):
             raise RuntimeError(_PRIVATE)
         if item.get("images"):
             raise RuntimeError("该抖音链接为图文作品，请复制视频作品的链接。")
         caption = (item.get("desc") or "").strip()
         title = caption.splitlines()[0].partition(" #")[0].strip() if caption else ""
+        formats = _formats(video)
         return {
             "id": ident,
             "extractor_key": "DouyinShare",
             "title": title or f"抖音视频 {ident}",
-            "duration": int(video.get("duration") or 0) / 1000,
-            "formats": [_format(video)],
+            "duration": formats[-1]["duration"],
+            "formats": formats,
         }
     except requests.RequestException:
         raise RuntimeError("连接抖音分享页失败，请检查网络后重试。") from None

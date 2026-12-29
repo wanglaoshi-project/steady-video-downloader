@@ -121,8 +121,8 @@ jobs:
             sha256sum --check "$asset.sha256"
           done
           notes="预发布测试版，含下载和音视频组件。按系统与处理器选择一个完整压缩包，解压全部文件。macOS 构建未进行 Apple Developer ID 签名和公证。使用范围和已知限制见仓库说明。"
-          if [[ "$TAG" == "v0.1.0-rc.4" ]]; then
-            notes="新增「商品素材」入口。粘贴淘宝、天猫、1688 或阿里巴巴国际站商品链接，可选择主图、详情图、规格图和商品视频，按商品名分类保存。遇到登录或验证页，请在浏览器中加载有权访问的商品内容，全选复制后用「导入已复制的网页」。只能识别页面实际提供的素材。"$'\n\n'"$notes"
+          if [[ "$TAG" == "v0.1.0-rc.5" ]]; then
+            notes="抖音改用实际播放源，按视频轨的真实分辨率选择画质，跳过带平台水印的分享版。重新粘贴旧链接即可尝试新版选源。播放版可能经过转码，不能保证与上传文件一致，创作者原有标识会保留。"$'\n\n'"$notes"
           fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
             --title "稳下 Steady $TAG" \

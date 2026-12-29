@@ -238,12 +238,15 @@ def _choose(info, quality):
 def _description(info, url):
     video, _ = _formats(info)
     heights = sorted({_height(f) for f in video if _height(f)}, reverse=True)
-    return {
+    result = {
         "url": url,
         "title": str(info.get("title") or "视频"),
         "qualities": [str(n) for n in heights],
         "duration": float(info.get("duration") or 0),
     }
+    if info.get("extractor_key") == "DouyinShare":
+        result["source_label"] = "抖音播放版"
+    return result
 
 
 def inspect_url(url: str) -> list[dict]:
@@ -302,7 +305,7 @@ _INPUT = [
 ]
 
 
-def _verify(path, need_audio, duration):
+def _verify(path, need_audio, duration, *, player=None):
     raw = _run(
         "ffprobe",
         [
@@ -327,6 +330,15 @@ def _verify(path, need_audio, duration):
     if need_audio and not any(s["codec_type"] == "audio" for s in streams):
         raise RuntimeError("校验未通过，文件缺少预期的声音轨道。")
     seconds = meta.get("format", {}).get("duration")
+    if player:
+        heights = {_height(s) for s in streams if s["codec_type"] == "video"}
+        if (
+            heights != {player["height"]}
+            or path.stat().st_size != player["size"]
+            or seconds is None
+            or abs(float(seconds) - duration) > 1.5
+        ):
+            raise RuntimeError("下载结果与抖音播放源的清晰度、大小或时长不符。")
     if seconds is not None:
         actual = float(seconds)
         if (
@@ -367,7 +379,7 @@ def _finish(work, plan, emit):
         # Do not copy or remux a complete HTTP file, even for verification.
         result = tracks[0]
     emit("verifying", message="正在检查视频文件")
-    _verify(result, plan["audio"], plan["duration"])
+    _verify(result, plan["audio"], plan["duration"], player=plan.get("player"))
     if not plan["merge"]:
         result = result.replace(work / ("finished." + plan["ext"]))
     return result, plan["title"]
@@ -413,15 +425,28 @@ def download(
     """Use a private work directory per task. Never persist temporary track URLs."""
     work = Path(work).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    request = _hash([url, quality])
+    # Never publish the legacy watermarked cache after upgrading a paused job.
+    is_douyin = bool(douyin._target(url)) if not _direct(url) else False
+    request = _hash([url, quality, "douyin-player-v1"] if is_douyin else [url, quality])
     file = work / "media.json"
     previous = metadata(file)
     if previous.get("request") == request and previous.get("ready"):
+        if previous.get("player"):
+            emit(
+                "verifying",
+                actual_quality=str(previous["player"]["height"]),
+                source_label="抖音播放版",
+            )
         if not previous.get("merge") and previous.get("ext") in _DIRECT:
             done = work / ("finished." + previous["ext"])
             if done.is_file():
                 emit("verifying", message="正在检查已完成的视频")
-                _verify(done, previous["audio"], previous["duration"])
+                _verify(
+                    done,
+                    previous["audio"],
+                    previous["duration"],
+                    player=previous.get("player"),
+                )
                 return done, previous["title"]
         if all(
             (work / f"track-{i}.media").exists() for i in range(len(previous["keys"]))
@@ -449,6 +474,16 @@ def download(
             ),
             "ready": False,
         }
+        if info.get("extractor_key") == "DouyinShare":
+            track = tracks[0]
+            plan["player"] = {"height": _height(track), "size": track["filesize"]}
+            plan["duration"] = track["duration"]
+            emit(
+                "resolving",
+                title=title,
+                actual_quality=str(_height(track)),
+                source_label="抖音播放版",
+            )
         old_keys = previous.get("keys", [])
         # Resolve every remote track before replacing a complete cached track.
         stale = [

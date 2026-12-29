@@ -149,6 +149,37 @@ def test_batch_select_quality_error_and_keep_success(window):
     assert window.manager.tasks() == []
 
 
+def test_playback_source_and_measured_quality(window, monkeypatch):
+    inspect = window.manager.inspect
+
+    def playback(url):
+        result = inspect(url)
+        if url == LINK:
+            result[0].update(source_label="抖音播放版", qualities=["1080", "720"])
+        return result
+
+    monkeypatch.setattr(window.manager, "inspect", playback)
+    dialog = InspectDialog(window, [LINK, OTHER])
+    wait_for_inspection(dialog)
+    _, item, quality = dialog.entries[0]
+    assert item.text() == "抖音播放版 · 视频 0"
+    assert quality.currentText() == "最高可用 · 1080p"
+    assert quality.currentData() == "best"
+    assert dialog.entries[1][2].currentText() == "最高画质"
+    quality.setCurrentIndex(2)
+    dialog.pick()
+    assert dialog.selected[0] == (LINK, "720", "视频 0")
+
+    window.submit([LINK, OTHER], False)
+    window.manager.jobs["0"].update(
+        title="示例", source_label="抖音播放版", actual_quality="1080", status="done"
+    )
+    window.refresh()
+    detail = window.rows["0"].detail.full_text
+    assert "抖音播放版" in detail and "1080p" in detail and "最高画质" not in detail
+    assert "最高画质" in window.rows["1"].detail.full_text
+
+
 def test_playlist_is_opt_in_even_for_quick_download(window, monkeypatch):
     def confirm(dialog):
         wait_for_inspection(dialog)

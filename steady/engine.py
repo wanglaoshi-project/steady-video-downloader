@@ -92,9 +92,11 @@ def _worker(task, channel, timeout):
             emit("product_ready", **result)
             return
 
+        from . import douyin
         from .media import download
 
-        fetch = Transfer(emit, restart, timeout=timeout)
+        allowed = douyin.is_media_url if douyin._target(task["url"]) else None
+        fetch = Transfer(emit, restart, timeout=timeout, allowed=allowed)
         for refresh in range(2):
             try:
                 source, title = download(

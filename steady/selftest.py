@@ -71,12 +71,17 @@ def check(temp, report):
     from yt_dlp.version import __version__ as downloader
 
     from steady.media import inspect_url
+    from steady.mp4probe import _child, _measure
     from steady.product_download import verify_asset
     from steady.ui import MainWindow
 
     report.update(engine=downloader, ejs=bool(yt_dlp_ejs))
     report["deno"] = command("deno", "--version").decode().splitlines()[0]
     sample = make_clip(temp)
+    measured = _measure(_child(memoryview(sample.read_bytes()), b"moov"))
+    if (measured["width"], measured["height"]) != (320, 180):
+        raise RuntimeError("Player quality measurement failed")
+    report["player_probe"] = True
     (temp / "index.html").write_text(
         '<title>Steady Test</title><video controls src="/sample.mp4"></video>',
         encoding="utf8",

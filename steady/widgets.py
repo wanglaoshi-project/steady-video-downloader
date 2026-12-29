@@ -270,12 +270,13 @@ class TaskRow(QFrame):
             message = message.removeprefix(f"已保存 {saved}/{count}，")
         if state in {"failed", "offline", "retrying"}:
             fields.append(message)
-        if title != host:
+        if not product and task.get("source_label"):
+            fields.append(task["source_label"])
+        elif title != host:
             fields.append(host)
         if not product:
-            fields.append(
-                "最高画质" if task["quality"] == "best" else f"{task['quality']}p"
-            )
+            quality = task.get("actual_quality") or task["quality"]
+            fields.append("最高画质" if quality == "best" else f"{quality}p")
         if task["downloaded"]:
             size = human_size(task["downloaded"])
             if task["total"] and state != "done":

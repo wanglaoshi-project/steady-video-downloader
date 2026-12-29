@@ -172,38 +172,52 @@ class InspectDialog(QDialog):
             self.summary.setText(f"正在解析链接 {self.parsed + 1} / {self.total}…")
         self.update_count()
 
+    def set_choices(self, item, quality, info):
+        heights = info.get("qualities") or []
+        source = info.get("source_label")
+        best = "最高画质"
+        name = item.data(Qt.UserRole)
+        if source:
+            name = f"{source} · {name}"
+            if heights:
+                best = f"最高可用 · {max(map(int, heights))}p"
+                self.table.setColumnWidth(2, max(172, self.table.columnWidth(2)))
+        item.setText(name)
+        item.setToolTip(f"<qt>{escape(name)}<br/>{escape(domain(info['url']))}</qt>")
+        quality.addItem(best, "best")
+        for height in heights:
+            quality.addItem(f"{height}p", str(height))
+
     def append(self, info, playlist):
         row = self.table.rowCount()
         self.table.insertRow(row)
         name = info.get("title") or domain(info["url"])
-        item = QTableWidgetItem(name)
-        item.setToolTip(f"<qt>{escape(name)}<br/>{escape(domain(info['url']))}</qt>")
+        item = QTableWidgetItem()
+        item.setData(Qt.UserRole, name)
         # No accidental mass downloads when a pasted URL resolves to a playlist.
         item.setCheckState(Qt.Unchecked if playlist else Qt.Checked)
         self.table.setItem(row, 0, item)
         self.table.setItem(row, 1, QTableWidgetItem(duration(info.get("duration"))))
         quality = QComboBox()
         quality.setAccessibleName(f"{name} 的画质")
-        quality.addItem("最高画质", "best")
-        for height in info.get("qualities") or []:
-            quality.addItem(f"{height}p", str(height))
+        self.set_choices(item, quality, info)
         if playlist and not info.get("qualities"):
             # Flat playlists often omit formats. Fetch only the requested item.
             quality.addItem("查看画质…", None)
             quality.activated.connect(
-                lambda index: self.load_choices(info["url"], quality)
+                lambda index: self.load_choices(info["url"], item, quality)
             )
         self.table.setCellWidget(row, 2, quality)
         self.entries.append((info, item, quality))
 
-    def load_choices(self, url, control):
+    def load_choices(self, url, item, control):
         if control.currentData() is not None or url in self.loading:
             return
         if len(self.loading) >= 3:
             control.setCurrentIndex(0)
             self.info.setText("正在解析其他视频，请稍后再试")
             return
-        self.loading[url] = control
+        self.loading[url] = item, control
         control.setEnabled(False)
         control.setItemText(control.currentIndex(), "正在解析…")
         self.confirm.setEnabled(False)
@@ -218,19 +232,18 @@ class InspectDialog(QDialog):
     def receive_choices(self):
         while not self.choices_queue.empty():
             url, items, error = self.choices_queue.get_nowait()
-            control = self.loading.pop(url)
+            item, control = self.loading.pop(url)
             control.clear()
             control.setEnabled(True)
-            control.addItem("最高画质", "best")
             if error:
+                control.addItem("最高画质", "best")
                 control.setToolTip(f"<qt>{escape(error)}</qt>")
                 control.addItem("重试解析", None)
             elif len(items) == 1 and items[0].get("qualities"):
                 control.setToolTip("")
-                for height in items[0]["qualities"]:
-                    control.addItem(f"{height}p", str(height))
+                self.set_choices(item, control, items[0])
             else:
-                control.setItemText(0, "仅原画质")
+                control.addItem("仅原画质", "best")
 
     def toggle_all(self, checked):
         self.table.blockSignals(True)
